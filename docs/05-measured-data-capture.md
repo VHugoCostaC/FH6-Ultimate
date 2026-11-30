@@ -36,12 +36,9 @@ the article carries no date).
 
 - Packets are 324 bytes, **little-endian**, with the fields at the documented offsets.
 - `CarOrdinal` equals the car id (1090 = 2009 Mercedes-Benz SL 65 AMG Black Series in our database).
-- Telemetry reported PI 800 / class S1 for that build.
+- The telemetry PI is the PI of the car as currently built: telemetry sent 800 / class S1 and Hugo confirmed the in-game
+  upgrade screen showed S1 800.
 - More samples (other classes, an EV) would strengthen this; the capture keeps checking each packet's plausibility.
-
-[HYPOTHESIS — pending confirmation]
-
-- The telemetry PI equals the PI shown on the in-game upgrade screen for the build as installed. Hugo is checking this.
 
 ## 2. What telemetry gives us, exactly
 

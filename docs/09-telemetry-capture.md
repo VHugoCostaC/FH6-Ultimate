@@ -12,8 +12,8 @@ Implements the workflow of [doc 05](05-measured-data-capture.md). Code: `src/fh6
   ignores anything after them.
 - **Verified on real packets** (Hugo's PC, 2026-11-30, one sample): 324-byte packets, little-endian, fields at the
   documented offsets from byte 0. `CarOrdinal` 1090 matched our car 1090 (2009 Mercedes-Benz SL 65 AMG Black Series),
-  so **CarOrdinal = car id**. Telemetry reported `CarPerformanceIndex` 800 with `CarClass` 4 (S1); **whether this equals the PI shown on the in-game
-  upgrade screen is not yet confirmed** (pending Hugo's check).
+  so **CarOrdinal = car id**. Telemetry reported `CarPerformanceIndex` 800 with `CarClass` 4 (S1), and Hugo confirmed the in-game upgrade screen
+  showed S1 800 for the same build, so **telemetry PI = displayed PI**.
   `DrivetrainType` 2 (AWD), `NumCylinders` 10 (a V10 swap) and `EngineMaxRpm` 10,000 were consistent with the build.
   This is one car; the checks below stay on so that a game update or an odd car is caught. Every capture runs
   plausibility checks on its first packet (size, `IsRaceOn` 0/1, PI 100-999, class 0-7 and consistent with the PI band,
@@ -61,8 +61,7 @@ fingerprint: the measurement stays recorded but is no longer used for the change
 
 ## 5. Still open
 
-- Format, byte order and `CarOrdinal` = car id are verified on one car (§1). Confirming them on a few more builds
-  (different classes, an EV) would make the evidence stronger.
-- **Telemetry PI = upgrade-screen PI is not yet confirmed** [HYPOTHESIS]: compare the two on the same build.
+- Format, byte order, `CarOrdinal` = car id and telemetry PI = upgrade-screen PI are verified on one car (§1). Confirming
+  them on a few more builds (different classes, an EV) would make the evidence stronger.
 - Weight, front %, and ratings are not in Data Out: they still need manual entry from the upgrade screen.
 - A PI estimator, with its error measured on the captured builds, is the next step once enough builds are measured.
