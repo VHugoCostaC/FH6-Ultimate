@@ -11,6 +11,7 @@ import {
   type Spec,
 } from "./api";
 import { Capture } from "./Capture";
+import { parseSpec } from "./Optimizer";
 import { MISSING, num, value } from "./format";
 import { go, href } from "./router";
 import { ClassBadge } from "./Vehicles";
@@ -73,8 +74,15 @@ export function optionLabel(o: CalcOption): string {
 export function BuildCalculator({ query }: { query: URLSearchParams }) {
   const carId = Number(query.get("car")) || null;
   const buildId = Number(query.get("b")) || null;
+  const specParam = query.get("spec");
   if (!carId && !buildId) return <BuildHome />;
-  return <Calculator key={`${carId}-${buildId}`} carId={carId} buildId={buildId} />;
+  return (
+    <Calculator
+      key={`${carId}-${buildId}-${specParam}`}
+      buildId={buildId}
+      initial={carId ? parseSpec(specParam, carId) : null}
+    />
+  );
 }
 
 function BuildHome() {
@@ -142,8 +150,8 @@ function BuildHome() {
   );
 }
 
-function Calculator({ carId, buildId }: { carId: number | null; buildId: number | null }) {
-  const [spec, setSpec] = useState<Spec | null>(carId ? { car_id: carId, conversions: {}, parts: {} } : null);
+function Calculator({ buildId, initial }: { buildId: number | null; initial: Spec | null }) {
+  const [spec, setSpec] = useState<Spec | null>(buildId ? null : initial);
   const [saved, setSaved] = useState<SavedBuild | null>(null);
   const [result, setResult] = useState<CalcResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +212,8 @@ function Calculator({ carId, buildId }: { carId: number | null; buildId: number 
           <section className="panel">
             <h2>Build: {result.car.name}</h2>
             <p className="muted">
-              Pick conversions first: they change which slots exist. Unchosen slots stay stock. <button className="link" onClick={reset}>Reset to stock</button>
+              Pick conversions first: they change which slots exist. Unchosen slots stay stock. <button className="link" onClick={reset}>Reset to stock</button>{" "}
+              · <a href={href("optimize", new URLSearchParams({ car: String(spec.car_id), start: JSON.stringify(spec) }))}>Optimize from this build →</a>
             </p>
             {result.conversions.length > 0 && (
               <div className="conv-grid">

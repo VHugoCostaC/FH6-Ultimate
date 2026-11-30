@@ -57,6 +57,8 @@ the priorities in the mission; later phases can start once their inputs are stab
 - Enumeration with dominance pruning, branch-and-bound, memoisation, multiprocessing; heuristic fallback with honest labels.
 - Background jobs with progress in the API; results list with full specs.
 - **Exit:** branch-and-bound equals brute force on test cars small enough to brute-force; timings documented per class.
+- **Status (2026-11-30):** done for power, weight and cost (doc 10); brute-force equality tested; synthetic timings
+  documented, real-data timings via `fh6 optimize bench` still to run. Ranking by class needs known PI: decision pending.
 
 ## Phase 6 — Tuning calculator (priority 6)
 - Collect per-car tuning ranges (manual entry tool, since not in accessible data).

@@ -162,3 +162,41 @@ def test_saved_build_survives_reimport(c: TestClient, tmp_path: Path) -> None:
     assert g["missing"] == []
     d2 = calc(c, **{k: v for k, v in g["spec"].items() if k != "car_id"})
     assert d2["valid"] and d2["figures"]["cost"]["value"] == 9000 + 9000 + 1500
+
+
+def test_optimizer_api(c: TestClient) -> None:
+    slots = c.get("/api/optimize/9001/slots").json()
+    assert "Intake" in slots["defaults"]["max_power"]
+    body: dict[str, Any] = {
+        "objective": "max_power",
+        "start": {"car_id": 9001},
+        "vary_conversions": ["aspiration"],
+    }
+    r = c.post("/api/optimize", json=body)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert [run["status"] for run in d["runs"]] == ["EXHAUSTIVE", "EXHAUSTIVE"]
+    best = d["runs"][0]["results"][0]
+    assert calc(c, **{k: v for k, v in best["spec"].items() if k != "car_id"})["valid"]
+    assert best["pi"]["status"] == "UNKNOWN" and d["measured_builds"] == []
+
+    # A saved build measured in game is listed with its PI checked against the limit.
+    b = c.post("/api/builds", json={**best["spec"], "name": "Optimised"}).json()
+    c.post(f"/api/builds/{b['build']['id']}/observations", json={"metric": "pi", "value": 480})
+    d = c.post("/api/optimize", json={**body, "pi_limit": 450}).json()
+    assert [m["name"] for m in d["measured_builds"]] == ["Optimised"]
+    assert d["measured_builds"][0]["pi"]["within_limit"] is False
+    assert best["fingerprint"] not in [r["fingerprint"] for r in d["runs"][0]["results"]]
+
+    assert c.post("/api/optimize", json={**body, "objective": "fastest"}).status_code == 400
+    assert c.post("/api/optimize", json={**body, "pi_limit": 50}).status_code == 422
+
+
+def test_optimizer_bench_cli(c: TestClient, capsys: pytest.CaptureFixture[str]) -> None:
+    from fh6.cli import main
+
+    assert main(["optimize", "bench", "--budget", "20000"]) == 0
+    out = capsys.readouterr().out
+    assert "exhaustive" in out and "Report:" in out
+    reports = list(get_paths().reports.glob("optimizer_bench_*.md"))
+    assert reports and "| Class |" in reports[0].read_text(encoding="utf-8")

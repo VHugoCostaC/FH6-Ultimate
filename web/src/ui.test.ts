@@ -1,3 +1,4 @@
+import { calcLink, parseSpec, piText } from "./Optimizer";
 import { describe, expect, it } from "vitest";
 import { MISSING, exact, num, value, withUnit } from "./format";
 import { href, parseHash } from "./router";
@@ -80,5 +81,27 @@ describe("build calculator labels", () => {
     expect(
       optionLabel({ id: 1, name: "Race Intake", level: 3, is_stock: false, price_cr: 1500, mass_kg: -2, attrs: { "Torque gain": "+4.0%" } }),
     ).toBe("Race Intake · 1,500 CR · -2 kg · torque +4.0%");
+  });
+});
+
+describe("optimizer labels", () => {
+  const pi = (status: "MEASURED" | "STOCK" | "UNKNOWN", within: boolean | null) => ({
+    status,
+    pi: status === "UNKNOWN" ? null : 700,
+    class_code: status === "UNKNOWN" ? null : "A",
+    note: "",
+    within_limit: within,
+  });
+  it("never shows an unknown PI as confirmed", () => {
+    expect(piText(pi("UNKNOWN", null))).toBe("PI not confirmed");
+    expect(piText(pi("MEASURED", true))).toBe("measured, within the limit");
+    expect(piText(pi("STOCK", false))).toBe("stock, over the limit");
+  });
+  it("round-trips a build through the calculator link", () => {
+    const spec = { car_id: 7, conversions: { aspiration: 3 }, parts: { Intake: 9 } };
+    const q = new URLSearchParams(calcLink(spec).split("?")[1]);
+    expect(parseSpec(q.get("spec"), 7)).toEqual(spec);
+    expect(parseSpec("{bad", 7)).toEqual({ car_id: 7, conversions: {}, parts: {} });
+    expect(parseSpec(JSON.stringify(spec), 8)).toEqual({ car_id: 8, conversions: {}, parts: {} });
   });
 });

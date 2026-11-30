@@ -1,4 +1,5 @@
-"""Command line: `fh6 data fetch|validate|import|status`, `fh6 telemetry record|inspect` and `fh6 serve`."""
+"""Command line: `fh6 data fetch|validate|import|status`, `fh6 telemetry record|inspect`, `fh6 optimize bench` and
+`fh6 serve`."""
 
 from __future__ import annotations
 
@@ -146,6 +147,32 @@ def _cmd_telemetry_inspect(args: argparse.Namespace) -> int:
     return _print_inspect(Path(args.file))
 
 
+def _cmd_optimize_bench(args: argparse.Namespace) -> int:
+    from fh6.db import connect
+    from fh6.optimize.bench import bench, summary, write_report
+
+    paths = get_paths()
+    if not paths.database.exists():
+        print("No database yet. Run `fh6 data import` first.", file=sys.stderr)
+        return 1
+    vary = [k for k in args.vary.split(",") if k]
+    params = {
+        "objective": args.objective,
+        "budget_cr": args.budget,
+        "vary": vary,
+        "node_limit": args.node_limit,
+    }
+    with connect(paths.database) as conn:
+        rows = bench(conn, args.objective, args.budget, vary, args.node_limit, args.cars)
+    for s in summary(rows):
+        print(
+            f"{s['class']:<3} cars {s['cars']:>4}  exhaustive {s['exhaustive']:>4}  incomplete {s['incomplete']:>3}  "
+            f"not run {s['not_run']:>3}  median {s['median_s']} s  max {s['max_s']} s"
+        )
+    print(f"Report: {write_report(paths.reports, params, rows)}")
+    return 0
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -196,6 +223,22 @@ def build_parser() -> argparse.ArgumentParser:
     ti = tsub.add_parser("inspect", help="check a recorded file against the documented packet layout")
     ti.add_argument("file")
     ti.set_defaults(func=_cmd_telemetry_inspect)
+
+    op = sub.add_parser("optimize", help="build optimizer tools")
+    osub = op.add_subparsers(dest="optimize_cmd", required=True)
+    ob = osub.add_parser("bench", help="run the optimizer on every car and report timings per class")
+    ob.add_argument(
+        "--objective",
+        default="max_power_to_weight",
+        choices=["max_power", "max_power_to_weight", "min_weight"],
+    )
+    ob.add_argument("--budget", type=float, default=None, help="budget in CR (default: none)")
+    ob.add_argument(
+        "--vary", default="aspiration,drivetrain,body", help="conversion kinds the optimizer may change"
+    )
+    ob.add_argument("--node-limit", type=int, default=2_000_000)
+    ob.add_argument("--cars", type=int, default=None, help="only the first N cars (for a quick check)")
+    ob.set_defaults(func=_cmd_optimize_bench)
 
     sv = sub.add_parser("serve", help="run the local API on 127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)

@@ -494,3 +494,81 @@ export const captureApi = {
   stop: (save: boolean, confirm: string[], recordPeaks: boolean) =>
     send<{ saved: boolean }>("POST", "/api/captures/current/stop", { save, confirm, record_peaks: recordPeaks }),
 };
+
+export interface SlotInfo {
+  slot_type: string;
+  area: string;
+  origins: (string | null)[];
+  has_gain: boolean;
+  has_mass: boolean;
+}
+
+export interface OptimizeSlots {
+  car_id: number;
+  objectives: string[];
+  slots: SlotInfo[];
+  defaults: Record<string, string[]>;
+  conversion_kinds: { kind: string; entries: number }[];
+  stock: { power_kw: number | null; mass_kg: number | null; pi: number | null };
+}
+
+export interface OptimizeIn {
+  objective: string;
+  start: Spec;
+  free_slots: string[] | null;
+  vary_conversions: string[];
+  budget_cr: number | null;
+  max_mass_kg: number | null;
+  min_power_kw: number | null;
+  pi_limit: number | null;
+  top_k: number;
+}
+
+export interface OptimizePI {
+  status: "MEASURED" | "STOCK" | "UNKNOWN";
+  pi: number | null;
+  class_code: string | null;
+  note: string;
+  within_limit: boolean | null;
+}
+
+export interface OptimizeResult {
+  rank: number;
+  spec: Spec;
+  fingerprint: string;
+  is_stock: boolean;
+  changes: { what: string; name: string }[];
+  figures: { cost: Figure; mass: Figure; torque_nm: Figure; power_kw: Figure };
+  pi: OptimizePI;
+  equivalent_options: Record<string, string[]>;
+}
+
+export interface OptimizeRun {
+  rule: "additive" | "multiplicative" | null;
+  status: "EXHAUSTIVE" | "INCOMPLETE";
+  stats: { nodes: number; leaves: number; pruned_bound: number; pruned_limits: number; rejected: number; seconds: number };
+  results: OptimizeResult[];
+}
+
+export interface OptimizeOut {
+  version: string;
+  car: { id: number; name: string; pi: number | null; class_code: string | null };
+  objective: string;
+  limits: { budget_cr: number | null; max_mass_kg: number | null; min_power_kw: number | null; pi_limit: number | null };
+  scope: {
+    free_slots: string[];
+    vary_conversions: string[];
+    conversion_sets: number;
+    not_evaluated: { conversions: Record<string, string>; reason: string }[];
+    unpriced_options: string[];
+  };
+  runs: OptimizeRun[];
+  rules_agree_on_best: boolean | null;
+  seconds: number;
+  measured_builds: { build_id: number; name: string; spec: Spec; pi: OptimizePI; figures: OptimizeResult["figures"] }[];
+}
+
+export const optimizeApi = {
+  slots: (carId: number) => getJson<OptimizeSlots>(`/api/optimize/${carId}/slots`),
+  run: (body: OptimizeIn) => send<OptimizeOut>("POST", "/api/optimize", body),
+};
