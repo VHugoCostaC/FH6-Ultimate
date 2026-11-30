@@ -1,4 +1,4 @@
-"""Local HTTP API (127.0.0.1 only). Phase 1 exposes data status and validation results."""
+"""Local HTTP API (127.0.0.1 only): data status, validation results and the vehicle catalogue."""
 
 from __future__ import annotations
 
@@ -11,18 +11,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from fh6 import __version__
+from fh6.api.cars import router as cars_router
 from fh6.config import get_paths
 from fh6.db import SCHEMA_VERSION, connect
 
 app = FastAPI(title="FH6 Ultimate", version=__version__)
+app.include_router(cars_router)
 
 
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
     paths = get_paths()
     runs: list[dict[str, Any]] = []
+    catalog: dict[str, Any] = {"cars": 0, "import_run_id": None}
     if paths.database.exists():
         with connect(paths.database) as conn:
+            r = conn.execute("SELECT count(*), max(import_run_id) FROM car").fetchone()
+            catalog = {"cars": r[0], "import_run_id": r[1]}
             for r in conn.execute(
                 "SELECT r.id, s.key AS source, s.name AS source_name, s.url, r.kind, r.started_at, r.finished_at, "
                 "r.raw_path, r.file_sha256, r.file_bytes, r.source_generated, r.record_count, r.parser_version, "
@@ -37,6 +42,7 @@ def meta() -> dict[str, Any]:
         "schema_version": SCHEMA_VERSION,
         "data_dir": str(paths.data),
         "database_present": paths.database.exists(),
+        "catalog": catalog,
         "runs": runs,
     }
 

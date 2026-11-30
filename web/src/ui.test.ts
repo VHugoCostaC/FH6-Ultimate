@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { MISSING, exact, num, value, withUnit } from "./format";
+import { href, parseHash } from "./router";
+import { ticks } from "./CarDetail";
+import { apiQuery, classStyle } from "./Vehicles";
+
+describe("format", () => {
+  it("shows missing values as a dash, never as zero", () => {
+    expect(num(null)).toBe(MISSING);
+    expect(value(undefined)).toBe(MISSING);
+    expect(withUnit(null, "kg")).toBe(MISSING);
+    expect(num(0)).toBe("0");
+  });
+  it("keeps the source's decimals", () => {
+    expect(exact(1.234)).toBe("1.234");
+    expect(withUnit(1569, "kg")).toBe("1,569 kg");
+    expect(value(true)).toBe("Yes");
+  });
+});
+
+describe("router", () => {
+  it("parses paths and queries", () => {
+    const r = parseHash("#/vehicles?cls=A&cls=S1&sort=pi");
+    expect(r.path).toEqual(["vehicles"]);
+    expect(r.query.getAll("cls")).toEqual(["A", "S1"]);
+    expect(parseHash("#/vehicles/123").path).toEqual(["vehicles", "123"]);
+    expect(parseHash("").path).toEqual([]);
+    expect(href("vehicles", new URLSearchParams("q=gt"))).toBe("#/vehicles?q=gt");
+  });
+});
+
+describe("apiQuery", () => {
+  it("passes only API filters, defaults the sort, drops empty values", () => {
+    const q = apiQuery(new URLSearchParams("units=imperial&swaps=1&drive_any=AWD&make=&cls=A"));
+    expect(q.get("units")).toBeNull();
+    expect(q.get("swaps")).toBeNull();
+    expect(q.has("make")).toBe(false);
+    expect(q.get("drive_any")).toBe("AWD");
+    expect(q.get("sort")).toBe("pi");
+  });
+});
+
+describe("chart ticks", () => {
+  it("always reach the data maximum", () => {
+    const t = ticks(299);
+    expect(t[t.length - 1]).toBeGreaterThanOrEqual(299);
+    expect(t[0]).toBe(0);
+  });
+});
+
+describe("class colours", () => {
+  it("picks a readable label colour", () => {
+    expect(classStyle("#000001")?.color).toBe("#fff");
+    expect(classStyle("#ffd700")?.color).toBe("#000");
+    expect(classStyle(null)).toBeUndefined();
+  });
+});

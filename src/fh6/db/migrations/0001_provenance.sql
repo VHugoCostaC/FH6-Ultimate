@@ -1,6 +1,4 @@
--- FH6 Ultimate local database. Schema version is tracked with PRAGMA user_version (see fh6/db/__init__.py).
--- Phase 1 holds provenance only: which source files were fetched/validated and what the validation found.
--- Car, stat and upgrade tables arrive in Phases 2 and 3.
+-- Migration 1: provenance. Which source files were fetched/validated and what the validation found.
 
 CREATE TABLE IF NOT EXISTS source (
     id          INTEGER PRIMARY KEY,

@@ -1,4 +1,4 @@
-"""Pipeline runs: fetch and validate, each recorded as an import_run with its issues."""
+"""Pipeline runs: fetch, validate and import, each recorded as an import_run with its issues."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from typing import Any
 
 from fh6.config import Paths
 from fh6.db import connect
+from fh6.pipeline.load.milleni import PARSER_VERSION as LOAD_VERSION
+from fh6.pipeline.load.milleni import load_catalog
 from fh6.pipeline.report import write_reports
 from fh6.pipeline.sources import milleni
 from fh6.pipeline.sources.base import Manifest, SourceInfo, manifest_path, sha256_file
@@ -125,3 +127,55 @@ def run_validate(paths: Paths, raw_file: Path) -> ValidateOutcome:
         )
     md, js = write_reports(paths.reports, run_id, validation_no, raw_file.name, digest, result)
     return ValidateOutcome(run_id, validation_no, result, md, js, digest)
+
+
+class ImportRefused(RuntimeError):
+    """The raw file failed validation, so nothing was imported."""
+
+
+@dataclass
+class ImportOutcome:
+    validation: ValidateOutcome
+    run_id: int
+    counts: dict[str, int]
+
+
+def run_import(paths: Paths, raw_file: Path) -> ImportOutcome:
+    """Validate the raw file, then replace the vehicle catalogue with its cars.
+
+    A file whose validation fails is not imported (the catalogue stays as it was). Warnings do not block the import;
+    they stay listed in the validation report.
+    """
+    validation = run_validate(paths, raw_file)
+    result = validation.result
+    if result.issues.status == "failed":
+        raise ImportRefused(
+            f"Validation #{validation.validation_no} failed; nothing was imported. See {validation.report_md}"
+        )
+    started = _now()
+    with connect(paths.database) as conn:
+        sid = _source_id(conn, milleni.SOURCE)
+        cur = conn.execute(
+            "INSERT INTO import_run(source_id, kind, started_at, raw_path, file_sha256, file_bytes, "
+            "source_generated, record_count, parser_version, status, summary_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                sid,
+                "import",
+                started,
+                _rel(raw_file, paths.data),
+                validation.sha256,
+                raw_file.stat().st_size,
+                result.stats.get("source_generated"),
+                len(result.cars),
+                LOAD_VERSION,
+                "ok",
+                "{}",
+            ),
+        )
+        run_id = int(cur.lastrowid or 0)
+        counts = load_catalog(conn, run_id, result.classes, result.cars)
+        conn.execute(
+            "UPDATE import_run SET finished_at=?, summary_json=? WHERE id=?",
+            (_now(), json.dumps({"validation_run_id": validation.run_id, "counts": counts}), run_id),
+        )
+    return ImportOutcome(validation, run_id, counts)

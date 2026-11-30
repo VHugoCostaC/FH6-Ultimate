@@ -18,7 +18,7 @@ the priorities in the mission; later phases can start once their inputs are stab
 - Optional: compare stock PI/stats against ForzaLabs **by viewing public pages**, reported as a discrepancy list only.
 - **Exit:** a validation report listing every rejected/suspicious record. No values invented or patched.
 
-## Phase 2 — Vehicle database (priority 2)
+## Phase 2 — Vehicle database (priority 2) — implemented, see [06-vehicle-database.md](06-vehicle-database.md)
 - SQLite schema + migrations for cars, stats, curves, classes, provenance.
 - API: list (filters: make, type, class, PI range, year, drivetrain incl. swap options, rarity, availability, search) and detail.
 - UI: vehicle table (sort/filter/virtualised), detail page with specs, ratings, torque curve, engine swap table.

@@ -1,4 +1,4 @@
-"""Command line: `fh6 data fetch|validate|status` and `fh6 serve`."""
+"""Command line: `fh6 data fetch|validate|import|status` and `fh6 serve`."""
 
 from __future__ import annotations
 
@@ -17,9 +17,11 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
     raw_file, manifest = run_fetch(paths)
     print(f"Downloaded {manifest.file_bytes:,} bytes -> {raw_file}")
     print(f"sha256 {manifest.sha256}")
-    if args.validate:
-        return _validate(raw_file)
-    return 0
+    if not args.validate:
+        return 0
+    if args.import_:
+        return _import(raw_file)
+    return _validate(raw_file)
 
 
 def _validate(raw_file: Path) -> int:
@@ -35,15 +37,47 @@ def _validate(raw_file: Path) -> int:
     return 1 if out.result.issues.status == "failed" else 0
 
 
-def _cmd_validate(args: argparse.Namespace) -> int:
+def _import(raw_file: Path) -> int:
+    from fh6.pipeline.runs import ImportRefused, run_import
+
+    try:
+        out = run_import(get_paths(), raw_file)
+    except ImportRefused as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    v = out.validation
+    c = v.result.issues.counts()
+    print(
+        f"Validation #{v.validation_no} (import run #{v.run_id}): {v.result.issues.status} "
+        f"({c['error']} errors, {c['warning']} warnings, {c['info']} info)"
+    )
+    print(f"Report: {v.report_md}")
+    n = out.counts
+    print(
+        f"Imported {n['cars']} cars, {n['classes']} classes, {n['engine_swaps']} engine swaps, "
+        f"{n['curve_points']} torque-curve points (import run #{out.run_id})"
+    )
+    return 0
+
+
+def _raw_arg(args: argparse.Namespace) -> Path | None:
     from fh6.pipeline.sources.milleni import latest_raw_file
 
-    paths = get_paths()
-    raw = Path(args.file) if args.file else latest_raw_file(paths.raw)
+    raw = Path(args.file) if args.file else latest_raw_file(get_paths().raw)
     if raw is None or not raw.exists():
         print("No raw file found. Run `fh6 data fetch` first, or pass --file.", file=sys.stderr)
-        return 2
-    return _validate(raw)
+        return None
+    return raw
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    raw = _raw_arg(args)
+    return 2 if raw is None else _validate(raw)
+
+
+def _cmd_import(args: argparse.Namespace) -> int:
+    raw = _raw_arg(args)
+    return 2 if raw is None else _import(raw)
 
 
 def _cmd_status(_: argparse.Namespace) -> int:
@@ -80,16 +114,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"fh6 {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    data = sub.add_parser("data", help="source data: fetch, validate, status")
+    data = sub.add_parser("data", help="source data: fetch, validate, import, status")
     dsub = data.add_subparsers(dest="data_cmd", required=True)
     f = dsub.add_parser("fetch", help="download the milleni raw JSON into the local data directory")
     f.add_argument(
-        "--no-validate", dest="validate", action="store_false", help="skip validation after download"
+        "--no-validate",
+        dest="validate",
+        action="store_false",
+        help="only download: skip validation and import",
+    )
+    f.add_argument(
+        "--no-import", dest="import_", action="store_false", help="validate but do not import the cars"
     )
     f.set_defaults(func=_cmd_fetch)
     v = dsub.add_parser("validate", help="validate a raw file (default: the latest download)")
     v.add_argument("--file", help="path of a raw JSON file")
     v.set_defaults(func=_cmd_validate)
+    im = dsub.add_parser(
+        "import",
+        help="validate a raw file and load its cars into the database (default: the latest download)",
+    )
+    im.add_argument("--file", help="path of a raw JSON file")
+    im.set_defaults(func=_cmd_import)
     s = dsub.add_parser("status", help="list fetch and validation runs")
     s.set_defaults(func=_cmd_status)
 

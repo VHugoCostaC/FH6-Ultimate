@@ -43,7 +43,7 @@ FH6-Ultimate/
 ├─ telemetry/                  Python package fh6_telemetry: UDP Data Out listener, packet parser, capture sessions (doc 05)
 ├─ api/                        FastAPI app (127.0.0.1 only) exposing engine + DB; also serves the built UI
 ├─ web/                        React + TS + Vite app
-├─ db/                         schema.sql + numbered migrations
+├─ db/                         numbered migrations (src/fh6/db/migrations/NNNN_name.sql)
 ├─ tests/                      pytest (pipeline, engine, api), golden files, property tests
 ├─ scripts/                    dev.ps1, setup.ps1 (Windows), dev.sh
 └─ data/                       git-ignored: raw/, fh6.sqlite, exports/

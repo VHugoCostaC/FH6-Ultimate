@@ -28,9 +28,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/fh6"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"src/fh6/db/schema.sql" = "fh6/db/schema.sql"
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["realdata: needs the real milleni JSON in data/raw (skipped when absent)"]

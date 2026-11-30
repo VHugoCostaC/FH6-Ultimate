@@ -3,8 +3,9 @@ A comprehensive local Forza Horizon 6 platform featuring a complete vehicle and 
 
 ## Status
 
-- **Phase 0 (foundations)** and **Phase 1 (data extraction and validation)** are implemented.
-- Vehicle, upgrade, build and tuning screens come in later phases ([roadmap](docs/04-roadmap.md)).
+- **Phase 0 (foundations)**, **Phase 1 (data extraction and validation)** and **Phase 2 (vehicle database)** are
+  implemented.
+- Upgrade, build and tuning screens come in later phases ([roadmap](docs/04-roadmap.md)).
 - Nothing in this repository is game data. Source files are downloaded to your machine into `data/` (git-ignored).
 
 ## Quick start (Windows 11)
@@ -14,9 +15,10 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`) 
 
 ```powershell
 .\scripts\setup.ps1          # Python env + web build
-uv run fh6 data fetch        # download the source JSON, record provenance, validate
-uv run fh6 data status       # list fetch/validation runs
-uv run fh6 serve             # http://127.0.0.1:8765  (data status screen)
+uv run fh6 data fetch        # download the source JSON, record provenance, validate, import the cars
+uv run fh6 data import       # (re)validate and import the latest downloaded file
+uv run fh6 data status       # list fetch/validation/import runs
+uv run fh6 serve             # http://127.0.0.1:8765  (vehicles, car pages, data status)
 uv run pytest -m realdata    # optional: checks against the downloaded real file
 ```
 
@@ -28,8 +30,9 @@ Development: `.\scripts\dev.ps1` (API with reload + Vite on http://127.0.0.1:517
 
 ```
 src/fh6/            Python package (CLI `fh6`)
-  pipeline/         sources (download + manifest), schema (typed source model), validate (rules), runs, report
-  db/               SQLite schema and migrations
+  pipeline/         sources (download + manifest), schema (typed source model), validate (rules), load, runs, report
+  catalog/          field labels, units and provenance status
+  db/               SQLite numbered migrations
   api/              FastAPI app, loopback only; also serves web/dist
 web/                React + TypeScript + Vite UI
 tests/              pytest; synthetic fixtures (not game data)
@@ -43,4 +46,5 @@ docs/               research, architecture, roadmap, validation rules
 3. [Architecture](docs/03-architecture.md)
 4. [Development roadmap](docs/04-roadmap.md)
 5. [Measured data capture (exact PI from the game)](docs/05-measured-data-capture.md)
-6. [Data validation rules and first results](docs/data-validation.md)
+6. [Vehicle database](docs/06-vehicle-database.md)
+7. [Data validation rules and first results](docs/data-validation.md)

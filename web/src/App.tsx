@@ -1,10 +1,49 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, type IssuesPage, type Meta, type Run, type Severity } from "./api";
+import { CarDetail } from "./CarDetail";
+import { href, useRoute } from "./router";
+import { Vehicles } from "./Vehicles";
 
-// Phase 1 screen: provenance and validation status of the local data. Car, upgrade and build screens arrive
-// with Phases 2-5; this app deliberately shows nothing it cannot back with data.
+// Screens: data status (provenance and validation), vehicle list, car detail. Upgrade and build screens arrive with
+// Phases 3-5; this app deliberately shows nothing it cannot back with data.
 
 export function App() {
+  const route = useRoute();
+  const [lastList, setLastList] = useState("#/vehicles");
+  const section = route.path[0] ?? "";
+  useEffect(() => {
+    if (section === "vehicles" && route.path.length === 1) setLastList(window.location.hash);
+  }, [section, route]);
+
+  return (
+    <div className="shell">
+      <header className="top">
+        <span className="brand">FH6 ULTIMATE</span>
+        <nav>
+          <a className={`nav-item ${section === "vehicles" ? "active" : ""}`} href={lastList}>
+            Vehicles
+          </a>
+          <span className="nav-item disabled" title="Phase 3">Upgrades</span>
+          <span className="nav-item disabled" title="Phase 4">Build calculator</span>
+          <a className={`nav-item ${section === "" ? "active" : ""}`} href={href("")}>
+            Data status
+          </a>
+        </nav>
+      </header>
+      <main>
+        {section === "vehicles" && route.path[1] ? (
+          <CarDetail id={Number(route.path[1])} back={lastList} />
+        ) : section === "vehicles" ? (
+          <Vehicles query={route.query} />
+        ) : (
+          <StatusPage />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function StatusPage() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -21,26 +60,15 @@ export function App() {
   }, []);
 
   return (
-    <div className="shell">
-      <header className="top">
-        <span className="brand">FH6 ULTIMATE</span>
-        <nav>
-          <span className="nav-item active">Data status</span>
-          <span className="nav-item disabled" title="Phase 2">Vehicles</span>
-          <span className="nav-item disabled" title="Phase 3">Upgrades</span>
-          <span className="nav-item disabled" title="Phase 4">Build calculator</span>
-        </nav>
-        {meta && <span className="muted">v{meta.version}</span>}
-      </header>
-      <main>
-        {error && (
-          <div className="panel error">
-            Cannot reach the local API ({error}). Start it with <code>fh6 serve</code>.
-          </div>
-        )}
-        {meta && <DataStatus meta={meta} selected={selected} onSelect={setSelected} />}
-      </main>
-    </div>
+    <>
+      {error && (
+        <div className="panel error">
+          Cannot reach the local API ({error}). Start it with <code>fh6 serve</code>.
+        </div>
+      )}
+      {meta && <DataStatus meta={meta} selected={selected} onSelect={setSelected} />}
+      {meta && <p className="muted">FH6 Ultimate v{meta.version}</p>}
+    </>
   );
 }
 
@@ -58,8 +86,8 @@ function DataStatus({
       <div className="panel">
         <h2>No data yet</h2>
         <p>
-          Run <code>fh6 data fetch</code> to download the source file into <code>{meta.data_dir}</code> and
-          validate it.
+          Run <code>fh6 data fetch</code> to download the source file into <code>{meta.data_dir}</code>, validate it
+          and import its cars.
         </p>
       </div>
     );
@@ -87,7 +115,10 @@ function DataStatus({
             ))}
           </tbody>
         </table>
-        <p className="muted">Source: {meta.runs[0].source_name}</p>
+        <p className="muted">
+          Source: {meta.runs[0].source_name}. Cars in the database: {meta.catalog.cars}
+          {meta.catalog.import_run_id !== null ? ` (from import run #${meta.catalog.import_run_id})` : ""}.
+        </p>
       </section>
       {selected !== null && <Issues runId={selected} />}
     </>
@@ -136,7 +167,7 @@ function Issues({ runId }: { runId: number }) {
 
   return (
     <section className="panel">
-      <h2>Validation issues — run {runId}</h2>
+      <h2>Validation issues — import run #{runId}</h2>
       <div className="tabs">
         {(["error", "warning", "info"] as const).map((s) => (
           <button key={s} className={s === severity ? "on" : ""} onClick={() => setSeverity(s)}>
