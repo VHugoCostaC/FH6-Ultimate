@@ -20,6 +20,10 @@ Target: a local application on **Windows 11**, usable offline after the initial 
 
 ## 2. Repository layout
 
+> Implementation note (Phase 0): the Python parts live in one package, `src/fh6/`, with subpackages
+> `fh6.pipeline`, `fh6.db`, `fh6.api` (and later `fh6.engine`, `fh6.telemetry`) and a single `fh6` CLI. The
+> logical split below is unchanged; it is one installable package instead of four folders.
+
 ```
 FH6-Ultimate/
 ├─ docs/                       recon, data rules, architecture, roadmap, calculation assumptions (ASSUMPTIONS.md)

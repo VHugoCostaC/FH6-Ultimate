@@ -3,12 +3,44 @@ A comprehensive local Forza Horizon 6 platform featuring a complete vehicle and 
 
 ## Status
 
-Reconnaissance and planning only. No application code yet; implementation waits for approval.
+- **Phase 0 (foundations)** and **Phase 1 (data extraction and validation)** are implemented.
+- Vehicle, upgrade, build and tuning screens come in later phases ([roadmap](docs/04-roadmap.md)).
+- Nothing in this repository is game data. Source files are downloaded to your machine into `data/` (git-ignored).
+
+## Quick start (Windows 11)
+
+Prerequisites: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`) and Node.js 20 LTS
+(`winget install OpenJS.NodeJS.LTS`).
+
+```powershell
+.\scripts\setup.ps1          # Python env + web build
+uv run fh6 data fetch        # download the source JSON, record provenance, validate
+uv run fh6 data status       # list fetch/validation runs
+uv run fh6 serve             # http://127.0.0.1:8765  (data status screen)
+uv run pytest -m realdata    # optional: checks against the downloaded real file
+```
+
+Reports are written to `data/reports/validation_runNNNN.md`. Set `FH6_DATA_DIR` to keep data elsewhere.
+
+Development: `.\scripts\dev.ps1` (API with reload + Vite on http://127.0.0.1:5173).
+
+## Layout
+
+```
+src/fh6/            Python package (CLI `fh6`)
+  pipeline/         sources (download + manifest), schema (typed source model), validate (rules), runs, report
+  db/               SQLite schema and migrations
+  api/              FastAPI app, loopback only; also serves web/dist
+web/                React + TypeScript + Vite UI
+tests/              pytest; synthetic fixtures (not game data)
+docs/               research, architecture, roadmap, validation rules
+```
 
 ## Documentation
 
 1. [Reconnaissance of the reference sites](docs/01-reconnaissance.md)
 2. [Data model, rules, PI and gaps](docs/02-data-rules-and-gaps.md)
-3. [Architecture proposal](docs/03-architecture.md)
+3. [Architecture](docs/03-architecture.md)
 4. [Development roadmap](docs/04-roadmap.md)
 5. [Measured data capture (exact PI from the game)](docs/05-measured-data-capture.md)
+6. [Data validation rules and first results](docs/data-validation.md)
