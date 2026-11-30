@@ -60,6 +60,9 @@ export function CarDetail({ id, back }: { id: number; back: string }) {
         <ClassBadge code={detail.class?.code ?? (car.class_code as string | null)} pi={car.pi as number | null} classes={detail.class ? [detail.class] : []} />
         <div>
           <h1>{car.name}</h1>
+          <a className="button" href={href("build", new URLSearchParams({ car: String(car.id) }))}>
+            Build calculator →
+          </a>
           <p className="muted">
             {[car.type, car.country, car.drive, car.engine].map(value).filter((s) => s !== MISSING).join(" · ")}
           </p>

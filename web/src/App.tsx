@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, type IssuesPage, type Meta, type Run, type Severity } from "./api";
+import { BuildCalculator } from "./BuildCalculator";
 import { CarDetail } from "./CarDetail";
 import { href, useRoute } from "./router";
 import { UpgradesPage } from "./Upgrades";
 import { Vehicles } from "./Vehicles";
 
-// Screens: data status (provenance and validation), vehicle list, car detail. Upgrade catalogue (Phase 3). Build screens arrive with
-// Phases 4-5; this app deliberately shows nothing it cannot back with data.
+// Screens: data status (provenance and validation), vehicle list, car detail. Upgrade catalogue (Phase 3), build calculator (Phase 4).
+// The optimizer arrives with Phase 5; this app deliberately shows nothing it cannot back with data.
 
 export function App() {
   const route = useRoute();
@@ -27,7 +28,9 @@ export function App() {
           <a className={`nav-item ${section === "upgrades" ? "active" : ""}`} href={href("upgrades")}>
             Upgrades
           </a>
-          <span className="nav-item disabled" title="Phase 4">Build calculator</span>
+          <a className={`nav-item ${section === "build" ? "active" : ""}`} href={href("build")}>
+            Build calculator
+          </a>
           <a className={`nav-item ${section === "" ? "active" : ""}`} href={href("")}>
             Data status
           </a>
@@ -38,6 +41,8 @@ export function App() {
           <CarDetail id={Number(route.path[1])} back={lastList} />
         ) : section === "vehicles" ? (
           <Vehicles query={route.query} />
+        ) : section === "build" ? (
+          <BuildCalculator query={route.query} />
         ) : section === "upgrades" ? (
           <UpgradesPage tab={route.path[1]} query={route.query} />
         ) : (

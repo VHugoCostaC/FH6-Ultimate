@@ -329,3 +329,124 @@ export const upgradesApi = {
   engineCars: (name: string, game_name: string | null) =>
     getJson<{ total: number; cars: EngineSwapCar[] }>(`/api/engine-swaps/cars?${qs({ name, game_name })}`),
 };
+
+export type FigureStatus = "EXACT" | "ESTIMATED" | "UNVERIFIED" | "NOT_COMPUTED";
+
+export interface Figure {
+  status: FigureStatus;
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  unit: string | null;
+  note: string;
+  detail: Record<string, unknown>;
+}
+
+export interface Problem {
+  level: "error" | "warning";
+  code: string;
+  message: string;
+  slot_type: string | null;
+}
+
+export interface Observation {
+  id: number;
+  build_id: number;
+  parts_sha1?: string;
+  metric: string;
+  value: number;
+  unit: string | null;
+  method: string;
+  observed_at: string;
+  note: string;
+  current?: boolean;
+}
+
+export interface CalcOption {
+  id: number;
+  name: string;
+  level: number | null;
+  is_stock: boolean;
+  price_cr: number | null;
+  mass_kg: number | null;
+  manufacturer?: string | null;
+  attrs: Record<string, unknown>;
+}
+
+export interface CalcResult {
+  car: {
+    id: number;
+    name: string;
+    pi: number | null;
+    class_code: string | null;
+    mass_kg: number | null;
+    front_pct: number | null;
+    power_kw: number | null;
+    power_hp: number | null;
+    torque_nm: number | null;
+    torque_lbft: number | null;
+  };
+  valid: boolean;
+  problems: Problem[];
+  conversions: { kind: string; chosen_id: number | null; entries: CalcOption[] }[];
+  slots: { area: string; slot_type: string; origin: string | null; chosen_id: number | null; options: CalcOption[] }[];
+  figures: { cost: Figure; mass: Figure; torque_nm: Figure; power_kw: Figure };
+  pi: { status: "MEASURED" | "STOCK" | "UNKNOWN"; pi: number | null; class_code: string | null; note: string } | null;
+  fingerprint: string;
+  measured: Record<string, Observation>;
+  saved_builds: { id: number; name: string }[];
+}
+
+export interface Spec {
+  car_id: number;
+  conversions: Record<string, number>;
+  parts: Record<string, number>;
+}
+
+export interface SavedBuild {
+  build: { id: number; car_id: number; name: string; notes: string; parts_sha1: string; created_at: string; updated_at: string };
+  spec: Spec;
+  missing: string[];
+  observations: Observation[];
+}
+
+export interface BuildListItem {
+  id: number;
+  car_id: number;
+  car_name: string | null;
+  name: string;
+  updated_at: string;
+  measured_pi: number | null;
+}
+
+async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) {
+    let detail = "";
+    try {
+      const j = (await r.json()) as { detail?: unknown };
+      detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch {
+      /* no JSON body */
+    }
+    throw new Error(`${url}: HTTP ${r.status}${detail ? ` — ${detail}` : ""}`);
+  }
+  return (await r.json()) as T;
+}
+
+export const buildsApi = {
+  calc: (spec: Spec) => send<CalcResult>("POST", "/api/calc", spec),
+  list: (carId?: number) => getJson<{ items: BuildListItem[] }>(`/api/builds${carId ? `?car_id=${carId}` : ""}`),
+  get: (id: number) => getJson<SavedBuild>(`/api/builds/${id}`),
+  create: (spec: Spec, name: string, notes: string) => send<SavedBuild>("POST", "/api/builds", { ...spec, name, notes }),
+  update: (id: number, spec: Spec, name: string, notes: string) =>
+    send<SavedBuild>("PUT", `/api/builds/${id}`, { ...spec, name, notes }),
+  remove: (id: number) => send<{ deleted: number }>("DELETE", `/api/builds/${id}`),
+  observe: (id: number, metric: string, value: number, unit: string | null, note: string) =>
+    send<SavedBuild>("POST", `/api/builds/${id}/observations`, { metric, value, unit, note }),
+  removeObservation: (id: number) => send<{ deleted: number }>("DELETE", `/api/observations/${id}`),
+};

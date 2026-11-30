@@ -68,3 +68,17 @@ describe("upgrade formatting", () => {
     expect(attrText({ key: "Max boost (bar)", value: 1.5, num_value: 1.5, unit: "bar" })).toBe("Max boost (bar): 1.5");
   });
 });
+
+describe("build calculator labels", () => {
+  it("never collapses an unverified range into one number", async () => {
+    const { figureText, optionLabel } = await import("./BuildCalculator");
+    const base = { value: null, low: null, high: null, unit: "N·m", note: "", detail: {} };
+    expect(figureText({ ...base, status: "UNVERIFIED", low: 300, high: 309.2 })).toBe("300.0 – 309.2 N·m");
+    expect(figureText({ ...base, status: "UNVERIFIED", low: 300, high: 300.01 })).toBe("300.0 N·m");
+    expect(figureText({ ...base, status: "NOT_COMPUTED" })).toBe("—");
+    expect(figureText({ ...base, status: "EXACT", value: 2500, unit: "CR" })).toBe("2,500 CR");
+    expect(
+      optionLabel({ id: 1, name: "Race Intake", level: 3, is_stock: false, price_cr: 1500, mass_kg: -2, attrs: { "Torque gain": "+4.0%" } }),
+    ).toBe("Race Intake · 1,500 CR · -2 kg · torque +4.0%");
+  });
+});

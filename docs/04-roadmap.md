@@ -30,7 +30,12 @@ the priorities in the mission; later phases can start once their inputs are stab
 - **Exit:** every option in the raw file is reachable in the UI, with counts matching the raw totals (79,306 options at the
   2026-11-02 snapshot).
 
-## Phase 4 — Upgrade calculation engine (priority 4)
+## Phase 4 — Upgrade calculation engine (priority 4) — implemented except the PI estimator, see [08-build-calculator.md](08-build-calculator.md)
+
+> Status 2026-11-30: slot resolution, build validation, cost (exact), weight (estimated), torque/power (unverified rule,
+> shown as a range), measured-value store and build calculator are done. The PI estimator is deferred until measured
+> builds exist to fit and test it; until then PI is MEASURED, STOCK or UNKNOWN.
+
 - Slot resolution and build validation (conversions, exclusions).
 - Exact effects: power/torque curve, mass, front weight, cost. **Verify the gain-combination rule against in-game figures first.**
 - Measured-value store and labels (MEASURED vs ESTIMATED) end to end.

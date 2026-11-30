@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from fh6 import __version__
+from fh6.api.builds import router as builds_router
 from fh6.api.cars import router as cars_router
 from fh6.api.upgrades import router as upgrades_router
 from fh6.config import get_paths
@@ -19,6 +20,7 @@ from fh6.db import SCHEMA_VERSION, connect
 app = FastAPI(title="FH6 Ultimate", version=__version__)
 app.include_router(cars_router)
 app.include_router(upgrades_router)
+app.include_router(builds_router)
 
 
 @app.get("/api/meta")
