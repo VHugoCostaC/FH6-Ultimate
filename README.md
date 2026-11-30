@@ -11,3 +11,4 @@ Reconnaissance and planning only. No application code yet; implementation waits 
 2. [Data model, rules, PI and gaps](docs/02-data-rules-and-gaps.md)
 3. [Architecture proposal](docs/03-architecture.md)
 4. [Development roadmap](docs/04-roadmap.md)
+5. [Measured data capture (exact PI from the game)](docs/05-measured-data-capture.md)

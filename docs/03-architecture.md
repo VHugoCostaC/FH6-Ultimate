@@ -36,6 +36,7 @@ FH6-Ultimate/
 │  ├─ perf/                    estimators (PI, ratings, top speed …), each versioned, each with an error model
 │  ├─ optimize/                enumeration, dominance pruning, branch-and-bound, heuristic fallback
 │  └─ tuning/                  advisory tuning calculator (documented heuristics only)
+├─ telemetry/                  Python package fh6_telemetry: UDP Data Out listener, packet parser, capture sessions (doc 05)
 ├─ api/                        FastAPI app (127.0.0.1 only) exposing engine + DB; also serves the built UI
 ├─ web/                        React + TS + Vite app
 ├─ db/                         schema.sql + numbered migrations
@@ -66,7 +67,10 @@ conversion(id PK, car_id, kind{engine|motor|drivetrain|aspiration|body}, option_
 
 build(id PK, car_id, name, notes, created_at, origin{user|optimizer|ingame})
 build_part(build_id, slot_code, option_id)
-observation(id PK, build_id, metric, value, unit, observed_at, method{ingame_screen|save_import}, note)  -- ground truth
+observation(id PK, build_id, build_parts_sha1, metric, value, unit, observed_at,
+            method{telemetry|ingame_screen|save_import}, capture_id, note)        -- ground truth, status MEASURED
+telemetry_capture(id PK, build_id, started_at, ended_at, port, packets, car_ordinal, pi, car_class,
+            drivetrain, num_cylinders, engine_max_rpm, peak_power_w, peak_torque_nm, result{ok|mismatch|aborted})
 estimate(build_id, metric, value, model_name, model_version, err_typical, err_p90, computed_at)
 ```
 
@@ -85,7 +89,8 @@ Rules enforced at import: foreign keys on, `CHECK` constraints for units and ran
 
 ### 4.2 Estimation layer (versioned, error-labelled)
 - `PIEstimator` interface: `estimate(car, build) -> (pi, class, sigma, method)`.
-- v0 strategy: **observation-first**. If the exact build has an in-game observation, use it (`exact`).
+- v0 strategy: **measurement-first**. If the exact build (same part-list hash) has a measured observation (telemetry,
+  in-game screen or save import), use it and label it `MEASURED`. See [05-measured-data-capture.md](05-measured-data-capture.md).
 - v1: an **independently written** physics + reference-lap model, calibrated with our own observations. The milleni
   description (doc 01 §2.5) shows such a model can reach ±1 PI typical error, but we write our own and fit our own
   coefficients; we do not port their code.
@@ -125,7 +130,8 @@ GET  /api/parts/search?q=&slot=        "which cars can fit X"
 POST /api/builds/evaluate              build → exact effects + estimates (+ validation errors)
 POST /api/optimize                     constraints → job id; GET /api/optimize/{job} → progress/results
 GET/POST/DELETE /api/builds            saved builds; POST /api/builds/compare
-POST /api/observations                 record in-game ground truth for a build
+POST /api/observations                 record in-game ground truth for a build (manual entry)
+POST /api/captures                     start a telemetry capture for a build; GET /api/captures/{id} live status/result
 POST /api/tuning                       advisory tune
 ```
 
@@ -147,6 +153,11 @@ POST /api/tuning                       advisory tune
 - Daily use: `fh6 serve` serves the built UI and API from one process and opens the browser. Fully offline after import.
 - Paths via `pathlib`, UTF-8 everywhere, no symlinks, CRLF-safe `.gitattributes`.
 
+### Telemetry capture
+A background UDP listener on 127.0.0.1 (user-chosen port outside 5200–5300) parses the FH6 Data Out packet (official
+field list, doc 05), checks `CarOrdinal`/`DrivetrainType`/`NumCylinders` against the build being measured, and stores PI,
+class and engine figures as `MEASURED` observations tied to the build's part-list hash. Windows Firewall may prompt once.
+
 ## 8. Testing strategy
 
 | Layer | Tests |
@@ -155,5 +166,6 @@ POST /api/tuning                       advisory tune
 | Engine exact layer | Unit + property tests (Hypothesis): slot resolution invariants, mass/cost additivity, curve scaling. |
 | Estimators | Validation suite against recorded in-game observations; reports MAE/p90; never asserted against another site's estimates. |
 | Optimizer | Brute force vs branch-and-bound equality on small spaces; label correctness (`EXHAUSTIVE` only when complete). |
+| Telemetry | Parser tests on recorded real packets (captured by Hugo), field-offset checks, mismatch detection. |
 | API | FastAPI TestClient contract tests; Zod schemas generated from the OpenAPI spec. |
 | UI | Vitest + Testing Library; a few Playwright smoke flows. |

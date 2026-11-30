@@ -33,11 +33,19 @@ the priorities in the mission; later phases can start once their inputs are stab
 ## Phase 4 — Upgrade calculation engine (priority 4)
 - Slot resolution and build validation (conversions, exclusions).
 - Exact effects: power/torque curve, mass, front weight, cost. **Verify the gain-combination rule against in-game figures first.**
-- In-game observation capture (manual form now; save import evaluated separately, see Phase 9).
+- Measured-value store and labels (MEASURED vs ESTIMATED) end to end.
 - PI estimator v1 (own physics/lap model + calibration) with a validation report. Until its error is measured, the UI shows
   PI for upgraded builds as "estimated, accuracy not yet measured".
 - Build calculator UI.
 - **Exit:** exact figures match in-game observations; PI error documented (MAE, p90, n).
+
+## Phase 4b — Telemetry capture (exact PI)
+- UDP Data Out listener and parser (official FH6 field list), validated on real packets Hugo records.
+- Verify the hypotheses: `CarOrdinal` = game car id, telemetry PI = upgrade-screen PI, byte order.
+- "Measure in game" workflow per build, mismatch detection, guided full-throttle pull for peak power/torque.
+- Manual entry form for values telemetry lacks (weight, ratings).
+- Calibration report for the PI estimator using measured builds only.
+- **Exit:** a build measured in game shows its exact PI labelled MEASURED; the estimator's error is reported from measured data.
 
 ## Phase 5 — Exhaustive build optimization (priority 5)
 - Constraint model (PI limit + safety margin, class, budget, drivetrain, locked slots, objective presets).
@@ -59,7 +67,7 @@ the priorities in the mission; later phases can start once their inputs are stab
   every discrepancy found.
 
 ## Phase 9 — Optional / needs a decision
-- Local save import (Hugo's own save) as an observation source.
+- Local save import (Hugo's own save): potentially parts + exact PI + weight for every owned car at once (doc 05 §4). Needs our own parser of an undocumented format.
 - Local extraction from the game's own database file, if Hugo owns the game and wants it.
 - Windows packaging (single executable).
 
