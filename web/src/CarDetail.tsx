@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type CarDetail as Detail, type FieldInfo, type FieldsPayload } from "./api";
 import { MISSING, num, value, withUnit } from "./format";
 import { href } from "./router";
+import { CarUpgrades } from "./Upgrades";
 import { ClassBadge } from "./Vehicles";
 
 // Car detail: every stored field, grouped, each with its unit and how far it can be trusted (from /api/cars/fields).
@@ -125,9 +126,13 @@ export function CarDetail({ id, back }: { id: number; back: string }) {
           </div>
         )}
         <p className="muted">
-          Drivetrain swaps: {detail.drive_swaps.length ? detail.drive_swaps.join(", ") : "none listed by the source"}. Stock
-          output figures; the full upgrade catalogue arrives in Phase 3.
+          Drivetrain swaps: {detail.drive_swaps.length ? detail.drive_swaps.join(", ") : "none listed by the source"}.
         </p>
+      </section>
+
+      <section className="panel">
+        <h2>Upgrade catalogue</h2>
+        <CarUpgrades carId={id} />
       </section>
 
       <div className="detail-grid">

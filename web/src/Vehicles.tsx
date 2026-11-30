@@ -421,8 +421,21 @@ function ClassChips({
   );
 }
 
-export function ClassBadge({ code, pi, classes }: { code: string | null; pi: number | null; classes: CarClass[] }) {
-  const color = classes.find((c) => c.code === code)?.color ?? undefined;
+let classCache: Promise<CarClass[]> | null = null;
+
+/** The class table (with colours), fetched once per page load. */
+export function useClasses(): CarClass[] {
+  const [classes, setClasses] = useState<CarClass[]>([]);
+  useEffect(() => {
+    classCache ??= api.facets().then((f) => f.classes);
+    classCache.then(setClasses).catch(() => (classCache = null));
+  }, []);
+  return classes;
+}
+
+export function ClassBadge({ code, pi, classes }: { code: string | null; pi: number | null; classes?: CarClass[] }) {
+  const all = useClasses();
+  const color = (classes?.length ? classes : all).find((c) => c.code === code)?.color ?? undefined;
   return (
     <span className="pi-badge" style={{ borderColor: color }}>
       <span className="pi-class" style={classStyle(color ?? null)}>

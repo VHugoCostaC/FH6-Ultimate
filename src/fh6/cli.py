@@ -55,7 +55,9 @@ def _import(raw_file: Path) -> int:
     n = out.counts
     print(
         f"Imported {n['cars']} cars, {n['classes']} classes, {n['engine_swaps']} engine swaps, "
-        f"{n['curve_points']} torque-curve points (import run #{out.run_id})"
+        f"{n['curve_points']} torque-curve points, {n['upgrade_options']} upgrade options, "
+        f"{n['conversion_entries']} conversions with {n['conversion_subtree_options']} sub-tree options "
+        f"(import run #{out.run_id})"
     )
     return 0
 

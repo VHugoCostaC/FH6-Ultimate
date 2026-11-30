@@ -44,5 +44,7 @@ def test_real_file_imports_into_a_scratch_database(tmp_path: Path) -> None:
         ).fetchone()[0]
         counts = load_catalog(conn, run_id, res.classes, res.cars)
     assert counts["cars"] == res.stats["car_records"]
+    for key in ("upgrade_options", "conversion_entries", "conversion_subtree_options"):
+        assert counts[key] == res.stats[key], key
     assert conn.execute("SELECT count(*) FROM car").fetchone()[0] == counts["cars"]
     conn.close()

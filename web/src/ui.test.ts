@@ -55,3 +55,16 @@ describe("class colours", () => {
     expect(classStyle(null)).toBeUndefined();
   });
 });
+
+describe("upgrade formatting", () => {
+  it("shows price, weight change and attributes as found", async () => {
+    const { price, massDelta, attrText } = await import("./Upgrades");
+    expect(price(null)).toBe("—");
+    expect(price(1500)).toBe("1,500 CR");
+    expect(massDelta(-2)).toBe("-2 kg");
+    expect(massDelta(5)).toBe("+5 kg");
+    expect(massDelta(null)).toBe("—");
+    expect(attrText({ key: "Torque gain", value: "+3.9%", num_value: 3.9, unit: "%" })).toBe("Torque gain: +3.9%");
+    expect(attrText({ key: "Max boost (bar)", value: 1.5, num_value: 1.5, unit: "bar" })).toBe("Max boost (bar): 1.5");
+  });
+});

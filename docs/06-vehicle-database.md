@@ -14,8 +14,8 @@ after the download). `fh6 data import [--file X]` validates and imports a file a
 - Values are copied as found. Nothing is converted, rounded, or filled in: a missing value stays `NULL` and is shown as
   "—". Where the source gives both units (kg/lb, kW/hp, N·m/lb-ft, km/h/mph, m/ft), both are stored and the UI shows the
   source's figure for the chosen unit system rather than converting.
-- Not stored: car images and make logos (they are URLs on the source site; the app is offline-first and does not hotlink),
-  and the upgrade tree, presets and conversion sub-trees (`detail.*` other than the curve), which are Phase 3.
+- Not stored: car images and make logos (they are URLs on the source site; the app is offline-first and does not
+  hotlink). The upgrade tree and conversion sub-trees are stored since Phase 3; presets are not stored yet.
 
 ## Tables (migration 0002)
 
@@ -72,5 +72,5 @@ against the game ourselves (that is what the Phase 4b measurements are for).
 | Drivetrain filter including swap options | Done |
 | Car detail with specs, ratings, curve, engine swaps | Done |
 | Car images | Not shown: source images are remote; not downloaded or hotlinked |
-| Upgrade catalogue per car, part search | Phase 3 |
+| Upgrade catalogue per car, part search | Done in Phase 3 ([07](07-upgrade-catalogue.md)) |
 | Build editor, PI of upgraded builds | Phase 4 / 4b |

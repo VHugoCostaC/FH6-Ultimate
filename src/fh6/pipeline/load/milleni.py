@@ -6,12 +6,24 @@ mixes cars from two files. Values are copied as found; None stays NULL. Nothing 
 
 from __future__ import annotations
 
+import json
+import re
 import sqlite3
 from typing import Any
 
-from fh6.pipeline.schema.milleni import Car, CarClass
+from fh6.pipeline.schema.milleni import AttrValue, Car, CarClass, Option, PartType
+from fh6.pipeline.validate.milleni import parse_percent
 
-PARSER_VERSION = "milleni-load-v1"
+PARSER_VERSION = "milleni-load-v2"
+
+CONVERSION_LISTS = {
+    "engine": "engineOptions",
+    "motor": "motorOptions",
+    "drivetrain": "drivetrainOptions",
+    "aspiration": "aspirationOptions",
+    "body": "bodyOptions",
+}
+_UNIT_IN_KEY = re.compile(r"\(([^)]+)\)\s*$")
 
 
 def _b(v: bool | None) -> int | None:
@@ -116,6 +128,80 @@ def _insert(conn: sqlite3.Connection, table: str, rows: list[dict[str, Any]]) ->
     )
 
 
+def attr_row(key: str, v: AttrValue) -> dict[str, Any]:
+    """One attribute: the exact source value plus a number only when it is unambiguous."""
+    num: float | None = None
+    unit: str | None = None
+    if isinstance(v, int | float) and not isinstance(v, bool):
+        num = float(v)
+        m = _UNIT_IN_KEY.search(key)
+        unit = m.group(1) if m else None
+    else:
+        pct = parse_percent(v)
+        if pct is not None:
+            num, unit = pct, "%"
+    return {"key": key, "value_json": json.dumps(v, ensure_ascii=False), "num_value": num, "unit": unit}
+
+
+class _Upgrades:
+    """Collects upgrade rows with explicit ids, so attributes can point at their option before insertion."""
+
+    def __init__(self) -> None:
+        self.conversions: list[dict[str, Any]] = []
+        self.options: list[dict[str, Any]] = []
+        self.attrs: list[dict[str, Any]] = []
+
+    def _option_fields(self, o: Option) -> dict[str, Any]:
+        return {
+            "source_option_id": o.id,
+            "name": o.name,
+            "level": o.level,
+            "is_stock": int(o.stock),
+            "price_cr": o.price,
+            "mass_kg": o.massKg,
+            "manufacturer": o.mfr,
+        }
+
+    def slot(self, car_id: int, conv_id: int | None, area: str, slot_seq: int, t: PartType) -> None:
+        for i, o in enumerate(t.options):
+            oid = len(self.options) + 1
+            self.options.append(
+                {
+                    "id": oid,
+                    "car_id": car_id,
+                    "conversion_id": conv_id,
+                    "area": area,
+                    "slot_type": t.type,
+                    "part_key": t.part,
+                    "category": t.category,
+                    "slot_seq": slot_seq,
+                    "seq": i,
+                    **self._option_fields(o),
+                }
+            )
+            self.attrs += [
+                {"option_id": oid, "conversion_id": None, **attr_row(k, v)} for k, v in o.attrs.items()
+            ]
+
+    def car(self, car: Car) -> None:
+        if car.detail is None:
+            return
+        for area in car.detail.upgrades:
+            for si, t in enumerate(area.types):
+                self.slot(car.id, None, area.area, si, t)
+        for kind, list_name in CONVERSION_LISTS.items():
+            for ci, conv in enumerate(getattr(car.detail, list_name)):
+                cid = len(self.conversions) + 1
+                self.conversions.append(
+                    {"id": cid, "car_id": car.id, "kind": kind, "seq": ci, **self._option_fields(conv)}
+                )
+                self.attrs += [
+                    {"option_id": None, "conversion_id": cid, **attr_row(k, v)} for k, v in conv.attrs.items()
+                ]
+                for si, sub in enumerate(conv.parts):
+                    self.slot(car.id, cid, sub.area, si, sub)
+
+
 def load_catalog(
     conn: sqlite3.Connection, run_id: int, classes: list[CarClass], cars: list[Car]
 ) -> dict[str, int]:
@@ -175,7 +261,18 @@ def load_catalog(
         )
     ]
     _insert(conn, "car_torque_curve", curve_points)
+    up = _Upgrades()
+    for c in cars:
+        up.car(c)
+    _insert(conn, "conversion", up.conversions)
+    _insert(conn, "upgrade_option", up.options)
+    _insert(conn, "upgrade_attr", up.attrs)
+    base_options = sum(1 for o in up.options if o["conversion_id"] is None)
     return {
+        "upgrade_options": base_options,
+        "conversion_entries": len(up.conversions),
+        "conversion_subtree_options": len(up.options) - base_options,
+        "upgrade_attrs": len(up.attrs),
         "classes": len(classes),
         "cars": len(cars),
         "drive_swaps": len(drive_swaps),

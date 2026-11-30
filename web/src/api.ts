@@ -203,3 +203,129 @@ export function formatBytes(n: number | null | undefined): string {
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 ** 2).toFixed(1)} MB`;
 }
+
+export interface UpgradeAttr {
+  key: string;
+  value: unknown;
+  num_value: number | null;
+  unit: string | null;
+}
+
+export interface UpgradeOption {
+  id: number;
+  source_option_id: number | null;
+  name: string;
+  level: number | null;
+  is_stock: boolean;
+  price_cr: number | null;
+  mass_kg: number | null;
+  manufacturer: string | null;
+  attrs: UpgradeAttr[];
+}
+
+export interface UpgradeSlot {
+  slot_type: string;
+  part_key: string;
+  category: string;
+  options: UpgradeOption[];
+}
+
+export interface UpgradeArea {
+  area: string;
+  slots: UpgradeSlot[];
+}
+
+export interface Conversion extends UpgradeOption {
+  sub_tree: UpgradeArea[];
+}
+
+export interface CarUpgrades {
+  car_id: number;
+  base: UpgradeArea[];
+  conversions: { kind: string; entries: Conversion[] }[];
+  counts: { base_slots: number; base_options: number; conversion_entries: number; conversion_subtree_options: number };
+}
+
+export interface PartSlot {
+  slot_type: string;
+  area: string;
+  cars: number;
+  names: number;
+  options: number;
+}
+
+export interface PartName {
+  slot_type: string;
+  name: string;
+  cars: number;
+  in_base: number;
+  in_conversions: number;
+  price_min: number | null;
+  price_max: number | null;
+}
+
+export interface PartCar {
+  id: number;
+  name: string;
+  class_code: string | null;
+  pi: number | null;
+  offers: {
+    via: { kind: string; name: string } | null;
+    price_cr: number | null;
+    mass_kg: number | null;
+    is_stock: boolean;
+    level: number | null;
+    manufacturer: string | null;
+  }[];
+}
+
+export interface EngineSwapRow {
+  name: string;
+  game_name: string | null;
+  family: string | null;
+  layout: string | null;
+  cylinders: number | null;
+  aspiration: string | null;
+  displacement_l: number | null;
+  diesel: boolean | null;
+  from_car: string | null;
+  from_car_id: number | null;
+  cars: number;
+  hp_min: number | null;
+  hp_max: number | null;
+  nm_min: number | null;
+  nm_max: number | null;
+  price_min: number | null;
+  price_max: number | null;
+}
+
+export interface EngineSwapCar {
+  id: number;
+  name: string;
+  class_code: string | null;
+  pi: number | null;
+  stock_engine: string | null;
+  power_hp: number | null;
+  power_kw: number | null;
+  torque_nm: number | null;
+  torque_lbft: number | null;
+  price_cr: number | null;
+}
+
+const qs = (o: Record<string, string | null | undefined>) =>
+  new URLSearchParams(Object.entries(o).filter((e): e is [string, string] => !!e[1])).toString();
+
+export const upgradesApi = {
+  car: (id: number) => getJson<CarUpgrades>(`/api/cars/${id}/upgrades`),
+  slots: () =>
+    getJson<{ slots: PartSlot[]; totals: { options: number; base_options: number; subtree_options: number; conversion_entries: number; cars: number } }>(
+      "/api/parts/slots",
+    ),
+  names: (slot: string | null, q: string | null) =>
+    getJson<{ total: number; items: PartName[] }>(`/api/parts/names?${qs({ slot, q })}`),
+  partCars: (slot: string, name: string) =>
+    getJson<{ total: number; cars: PartCar[] }>(`/api/parts/cars?${qs({ slot, name })}`),
+  engines: (q: string | null) => getJson<{ total: number; items: EngineSwapRow[] }>(`/api/engine-swaps?${qs({ q })}`),
+  engineCars: (name: string, game_name: string | null) =>
+    getJson<{ total: number; cars: EngineSwapCar[] }>(`/api/engine-swaps/cars?${qs({ name, game_name })}`),
+};

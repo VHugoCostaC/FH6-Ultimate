@@ -174,6 +174,13 @@ def run_import(paths: Paths, raw_file: Path) -> ImportOutcome:
         )
         run_id = int(cur.lastrowid or 0)
         counts = load_catalog(conn, run_id, result.classes, result.cars)
+        # Every option in the raw file must land in the database: compare with the validator's own count.
+        for key in ("upgrade_options", "conversion_entries", "conversion_subtree_options"):
+            if counts[key] != result.stats.get(key):
+                raise RuntimeError(
+                    f"Import count mismatch for {key}: loaded {counts[key]}, file has {result.stats.get(key)}. "
+                    "Nothing was imported."
+                )
         conn.execute(
             "UPDATE import_run SET finished_at=?, summary_json=? WHERE id=?",
             (_now(), json.dumps({"validation_run_id": validation.run_id, "counts": counts}), run_id),

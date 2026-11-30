@@ -59,7 +59,7 @@ Multi = Annotated[list[str] | None, Query()]
 
 
 @contextmanager
-def _db() -> Iterator[sqlite3.Connection]:
+def open_db() -> Iterator[sqlite3.Connection]:
     paths = get_paths()
     if not paths.database.exists():
         raise HTTPException(404, "No database yet. Run `fh6 data fetch`.")
@@ -161,7 +161,7 @@ def list_cars(
     w = f"WHERE {' AND '.join(where)}" if where else ""
     # NULLs always sort last, whatever the direction, so unknown values never look like extremes.
     order_sql = f"{sort} IS NULL, {sort} {order.upper()}, id"
-    with _db() as conn:
+    with open_db() as conn:
         total = conn.execute(f"SELECT count(*) FROM car {w}", params).fetchone()[0]
         items = [
             _row(r)
@@ -177,7 +177,7 @@ def list_cars(
 @router.get("/facets")
 def facets() -> dict[str, Any]:
     """Distinct values with counts for the filter controls, from the cars actually in the database."""
-    with _db() as conn:
+    with open_db() as conn:
 
         def counts(col: str, table: str = "car") -> list[dict[str, Any]]:
             return [
@@ -218,7 +218,7 @@ def fields() -> dict[str, Any]:
 
 @router.get("/{car_id}")
 def car_detail(car_id: int) -> dict[str, Any]:
-    with _db() as conn:
+    with open_db() as conn:
         r = conn.execute("SELECT * FROM car WHERE id = ?", (car_id,)).fetchone()
         if r is None:
             raise HTTPException(404, f"Car {car_id} not found")

@@ -24,7 +24,7 @@ the priorities in the mission; later phases can start once their inputs are stab
 - UI: vehicle table (sort/filter/virtualised), detail page with specs, ratings, torque curve, engine swap table.
 - **Exit:** parity with the observable list/detail features of both reference sites using our own data.
 
-## Phase 3 — Upgrade database (priority 3)
+## Phase 3 — Upgrade database (priority 3) — implemented, see [07-upgrade-catalogue.md](07-upgrade-catalogue.md)
 - Normalised slots, options, attributes and conversion sub-trees (`context_key`).
 - API + UI: per-car upgrade catalogue (tree and list), global "which cars fit part X" search, engine swap browser.
 - **Exit:** every option in the raw file is reachable in the UI, with counts matching the raw totals (79,306 options at the
