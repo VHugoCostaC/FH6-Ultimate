@@ -150,7 +150,7 @@ POST /api/tuning                       advisory tune
 
 ## 7. Windows 11 setup and run
 
-- Prerequisites: Python 3.12 via `uv`, Node.js 20 LTS, Git. No admin rights, no Docker, no WSL needed.
+- Prerequisites: Python 3.12 via `uv`, Node.js 22 LTS or newer, Git. No admin rights, no Docker, no WSL needed.
 - `scripts/setup.ps1`: `uv sync`, `npm ci` in `web/`.
 - `fh6 data fetch` (downloads the milleni JSON into `data/raw/`, logs sha256) → `fh6 data import` → `data/fh6.sqlite`.
 - Dev: `scripts/dev.ps1` runs FastAPI on 127.0.0.1:8765 and Vite on 5173 with a proxy.

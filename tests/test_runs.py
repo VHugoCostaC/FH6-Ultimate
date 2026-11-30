@@ -57,9 +57,15 @@ def test_validate_writes_db_and_reports(data_dir: Path, served_doc: tuple[str, b
     assert out.result.issues.status == "ok"
     assert out.report_md.exists() and out.report_json.exists()
     assert "Status: ok" in out.report_md.read_text(encoding="utf-8")
+    # The first validation is #1 even though the fetch took import run #1.
+    assert (out.run_id, out.validation_no) == (2, 1)
+    assert out.report_md.name == "validation_0001_run0002.md"
+    assert out.report_md.read_text(encoding="utf-8").startswith("# Validation report #1\n")
+    again = run_validate(get_paths(), raw)
+    assert (again.run_id, again.validation_no) == (3, 2)
     conn = sqlite3.connect(get_paths().database)
     kinds = [r[0] for r in conn.execute("SELECT kind FROM import_run ORDER BY id")]
-    assert kinds == ["fetch", "validate"]
+    assert kinds == ["fetch", "validate", "validate"]
     n_issues = conn.execute(
         "SELECT count(*) FROM validation_issue WHERE import_run_id=?", (out.run_id,)
     ).fetchone()

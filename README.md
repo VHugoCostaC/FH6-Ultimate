@@ -9,7 +9,7 @@ A comprehensive local Forza Horizon 6 platform featuring a complete vehicle and 
 
 ## Quick start (Windows 11)
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`) and Node.js 20 LTS
+Prerequisites: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`) and Node.js 22 LTS or newer
 (`winget install OpenJS.NodeJS.LTS`).
 
 ```powershell

@@ -1,5 +1,5 @@
 # FH6 Ultimate - one-time setup on Windows 11 (PowerShell). No admin rights needed.
-# Prerequisites: uv (https://docs.astral.sh/uv/) and Node.js 20+ LTS.
+# Prerequisites: uv (https://docs.astral.sh/uv/) and Node.js 22+ LTS (20.19+ also works).
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 

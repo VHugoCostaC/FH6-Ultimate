@@ -12,16 +12,27 @@ EXAMPLES_PER_CODE = 10
 
 
 def write_reports(
-    out_dir: Path, run_id: int, raw_name: str, sha256: str, result: ValidationResult
+    out_dir: Path,
+    run_id: int,
+    validation_no: int,
+    raw_name: str,
+    sha256: str,
+    result: ValidationResult,
 ) -> tuple[Path, Path]:
+    """Write the reports for one validation.
+
+    `validation_no` counts validations only (1 for the first one on a machine); `run_id` is the
+    import_run row, shared with fetch runs, so it is shown as a secondary reference.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"validation_run{run_id:04d}"
+    stem = f"validation_{validation_no:04d}_run{run_id:04d}"
     js = out_dir / f"{stem}.json"
     md = out_dir / f"{stem}.md"
 
     js.write_text(
         json.dumps(
             {
+                "validation_no": validation_no,
                 "run_id": run_id,
                 "raw_file": raw_name,
                 "sha256": sha256,
@@ -47,16 +58,19 @@ def write_reports(
         ),
         encoding="utf-8",
     )
-    md.write_text(render_markdown(run_id, raw_name, sha256, result), encoding="utf-8")
+    md.write_text(render_markdown(run_id, validation_no, raw_name, sha256, result), encoding="utf-8")
     return md, js
 
 
-def render_markdown(run_id: int, raw_name: str, sha256: str, result: ValidationResult) -> str:
+def render_markdown(
+    run_id: int, validation_no: int, raw_name: str, sha256: str, result: ValidationResult
+) -> str:
     c = result.issues.counts()
     s = result.stats
     lines = [
-        f"# Validation report — run {run_id}",
+        f"# Validation report #{validation_no}",
         "",
+        f"- Import run: #{run_id} (fetches and validations share this numbering)",
         f"- File: `{raw_name}`",
         f"- SHA-256: `{sha256}`",
         f"- Parser: `{PARSER_VERSION}`",

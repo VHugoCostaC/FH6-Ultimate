@@ -28,7 +28,7 @@ def _validate(raw_file: Path) -> int:
     out = run_validate(get_paths(), raw_file)
     c = out.result.issues.counts()
     print(
-        f"Validation run {out.run_id}: {out.result.issues.status} "
+        f"Validation #{out.validation_no} (import run #{out.run_id}): {out.result.issues.status} "
         f"({c['error']} errors, {c['warning']} warnings, {c['info']} info)"
     )
     print(f"Report: {out.report_md}")

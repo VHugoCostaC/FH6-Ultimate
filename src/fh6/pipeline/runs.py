@@ -66,6 +66,7 @@ def run_fetch(paths: Paths, url: str = milleni.SOURCE.url) -> tuple[Path, Manife
 @dataclass
 class ValidateOutcome:
     run_id: int
+    validation_no: int
     result: ValidationResult
     report_md: Path
     report_json: Path
@@ -109,6 +110,11 @@ def run_validate(paths: Paths, raw_file: Path) -> ValidateOutcome:
             ),
         )
         run_id = int(cur.lastrowid or 0)
+        validation_no = int(
+            conn.execute(
+                "SELECT count(*) FROM import_run WHERE kind='validate' AND id<=?", (run_id,)
+            ).fetchone()[0]
+        )
         conn.executemany(
             "INSERT INTO validation_issue(import_run_id, severity, code, record_id, path, message, value_json) "
             "VALUES (?,?,?,?,?,?,?)",
@@ -117,5 +123,5 @@ def run_validate(paths: Paths, raw_file: Path) -> ValidateOutcome:
                 for i in result.issues.issues
             ],
         )
-    md, js = write_reports(paths.reports, run_id, raw_file.name, digest, result)
-    return ValidateOutcome(run_id, result, md, js, digest)
+    md, js = write_reports(paths.reports, run_id, validation_no, raw_file.name, digest, result)
+    return ValidateOutcome(run_id, validation_no, result, md, js, digest)
