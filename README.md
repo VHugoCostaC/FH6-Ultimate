@@ -20,7 +20,7 @@ uv run fh6 serve             # http://127.0.0.1:8765  (data status screen)
 uv run pytest -m realdata    # optional: checks against the downloaded real file
 ```
 
-Reports are written to `data/reports/validation_runNNNN.md`. Set `FH6_DATA_DIR` to keep data elsewhere.
+Reports are written to `data/reports/validation_NNNN_runMMMM.md`. Set `FH6_DATA_DIR` to keep data elsewhere.
 
 Development: `.\scripts\dev.ps1` (API with reload + Vite on http://127.0.0.1:5173).
 

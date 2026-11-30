@@ -3,7 +3,7 @@
 `fh6 data fetch` downloads the milleni raw JSON (doc 01 §2) into `data/raw/milleni/`, writes a provenance manifest
 next to it (URL, UTC fetch time, size, SHA-256, HTTP Last-Modified/ETag) and validates it. `fh6 data validate`
 re-validates the latest (or a given) file. Every run is recorded in `data/fh6.sqlite` (`import_run`,
-`validation_issue`) and produces `data/reports/validation_runNNNN.{md,json}`.
+`validation_issue`) and produces `data/reports/validation_NNNN_runMMMM.{md,json}`.
 
 Principles: rules **report**, they never correct, fill or drop values. Missing values stay empty and are counted. A raw
 file whose SHA-256 no longer matches its manifest is refused.
