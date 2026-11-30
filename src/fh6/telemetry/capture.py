@@ -155,8 +155,8 @@ class CaptureSession:
               f"PI {car['pi']} in {car['packets']} packets" + (
                   "" if n_ident == 1 else f"; {n_ident} different cars/PIs seen — restart the capture with one car")),
             c("car id", "confirm", car["car_ordinal"] == e.car_id,
-              f"game CarOrdinal {car['car_ordinal']}, build car {e.car_id}. That these ids are the same is a hypothesis; "
-              "if they differ, confirm the car in game is the right one."),
+              f"game CarOrdinal {car['car_ordinal']}, build car {e.car_id} (CarOrdinal = car id was verified on one car; "
+              "if they differ, check you are driving the right car)."),
         ]  # fmt: skip
         if e.drive is not None:
             out.append(

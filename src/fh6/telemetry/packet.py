@@ -2,10 +2,9 @@
 
 Field list, order and types: official article "Forza Horizon 6 Data Out Documentation" (support.forza.net article
 51744149102611, read 2026-11-30). The article states a total of 324 bytes, but its fields add up to 323. It does not state
-the byte order. Until checked on real packets (`fh6 telemetry record` / `inspect`), two things are HYPOTHESES:
-  - little-endian (true for earlier Forza titles);
-  - the fields start at byte 0 and the 324th byte is an unlisted trailing byte.
-`check_layout()` reports how well a real packet fits these hypotheses.
+the byte order. Checked on real packets on Hugo's PC (2026-11-30, one car): packets are 324 bytes, little-endian, and the
+fields sit at the documented offsets starting at byte 0 (the 324th byte is unlisted and ignored). `check_layout()` keeps
+checking every capture's first packet in case a game update changes the format.
 """
 
 from __future__ import annotations

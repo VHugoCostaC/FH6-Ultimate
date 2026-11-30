@@ -10,7 +10,12 @@ Implements the workflow of [doc 05](05-measured-data-capture.md). Code: `src/fh6
   `Torque` 264 (tested).
 - The listed fields add up to **323 bytes**; the article states **324**. The parser needs only the 323 documented bytes and
   ignores anything after them.
-- **Hypotheses until checked on real packets**: little-endian byte order, fields starting at byte 0. Every capture runs
+- **Verified on real packets** (Hugo's PC, 2026-11-30, one sample): 324-byte packets, little-endian, fields at the
+  documented offsets from byte 0. `CarOrdinal` 1090 matched our car 1090 (2009 Mercedes-Benz SL 65 AMG Black Series),
+  so **CarOrdinal = car id**. Telemetry reported `CarPerformanceIndex` 800 with `CarClass` 4 (S1); **whether this equals the PI shown on the in-game
+  upgrade screen is not yet confirmed** (pending Hugo's check).
+  `DrivetrainType` 2 (AWD), `NumCylinders` 10 (a V10 swap) and `EngineMaxRpm` 10,000 were consistent with the build.
+  This is one car; the checks below stay on so that a game update or an odd car is caught. Every capture runs
   plausibility checks on its first packet (size, `IsRaceOn` 0/1, PI 100-999, class 0-7 and consistent with the PI band,
   drivetrain 0-2, cylinders, rpm, fuel, gear). A failed check is shown in the UI and by `fh6 telemetry inspect`.
 
@@ -32,7 +37,7 @@ know from the Vehicles page, to confirm `CarOrdinal` = car id. `fh6 telemetry in
 3. Drive. The panel shows packets received, the PI and class the game sends, and the checks:
    - **block** (must pass to save): packets received while driving; PI stable (the same car/PI in at least 60 driving
      packets and no other car/PI seen in the capture).
-   - **confirm** (a mismatch must be confirmed by the user): `CarOrdinal` = the build's car id (a hypothesis), drivetrain
+   - **confirm** (a mismatch must be confirmed by the user): `CarOrdinal` = the build's car id (verified on one car; still checked), drivetrain
      = the car's stock drivetrain when no drivetrain swap is chosen, cylinders = stock count when no engine swap is
      chosen.
 4. **Stop and save**: stores a `telemetry_capture` row (identity, PI, packet counts and sizes, peaks, checks, confirmations)
@@ -56,7 +61,8 @@ fingerprint: the measurement stays recorded but is no longer used for the change
 
 ## 5. Still open
 
-- Confirm the packet format, the 324th byte, and `CarOrdinal` = car id on real packets (§2).
-- Confirm that the telemetry PI equals the upgrade-screen PI on a few builds.
+- Format, byte order and `CarOrdinal` = car id are verified on one car (§1). Confirming them on a few more builds
+  (different classes, an EV) would make the evidence stronger.
+- **Telemetry PI = upgrade-screen PI is not yet confirmed** [HYPOTHESIS]: compare the two on the same build.
 - Weight, front %, and ratings are not in Data Out: they still need manual entry from the upgrade screen.
 - A PI estimator, with its error measured on the captured builds, is the next step once enough builds are measured.

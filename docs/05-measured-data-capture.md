@@ -32,13 +32,16 @@ the article carries no date).
 - No weight, no front-weight %, no six ratings, no price.
 - Power and torque are **instantaneous** values, not the peak figures shown in the upgrade screen.
 
-[HYPOTHESIS]
+[VERIFIED on real packets — Hugo's PC, 2026-11-30, one car; details in doc 09 §1]
 
-- `CarOrdinal` equals the car id used in the game database (and therefore the milleni `id`). To verify by driving a few
-  known cars.
-- The PI in telemetry is the PI of the car **as currently built**, i.e. the same number the upgrade screen shows. To verify
-  by comparing with the in-game screen on a few builds.
-- Byte order is little-endian (true for previous Forza titles; not stated in the FH6 article).
+- Packets are 324 bytes, **little-endian**, with the fields at the documented offsets.
+- `CarOrdinal` equals the car id (1090 = 2009 Mercedes-Benz SL 65 AMG Black Series in our database).
+- Telemetry reported PI 800 / class S1 for that build.
+- More samples (other classes, an EV) would strengthen this; the capture keeps checking each packet's plausibility.
+
+[HYPOTHESIS — pending confirmation]
+
+- The telemetry PI equals the PI shown on the in-game upgrade screen for the build as installed. Hugo is checking this.
 
 ## 2. What telemetry gives us, exactly
 
