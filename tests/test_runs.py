@@ -89,3 +89,20 @@ def test_failed_status_is_recorded(data_dir: Path, tmp_path: Path) -> None:
     assert out.result.issues.status == "failed"
     conn = sqlite3.connect(get_paths().database)
     assert conn.execute("SELECT status FROM import_run WHERE id=?", (out.run_id,)).fetchone()[0] == "failed"
+
+
+def test_latest_raw_file_ignores_manifests(data_dir: Path, served_doc: tuple[str, bytes]) -> None:
+    import os
+
+    from fh6.cli import main
+    from fh6.pipeline.sources.base import manifest_path
+    from fh6.pipeline.sources.milleni import latest_raw_file
+
+    url, _ = served_doc
+    raw, _ = run_fetch(get_paths(), url=url)
+    m = manifest_path(raw)
+    st = raw.stat()
+    os.utime(m, (st.st_atime, st.st_mtime + 10))  # the manifest is written after the raw file
+    (raw.parent / "fh6_cars_notes.json").write_text("{}", encoding="utf-8")
+    assert latest_raw_file(get_paths().raw) == raw
+    assert main(["data", "import"]) == 0

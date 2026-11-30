@@ -6,6 +6,7 @@ file is stored only in the local, git-ignored data directory and is never redist
 
 from __future__ import annotations
 
+import re
 import shutil
 import tempfile
 import urllib.request
@@ -71,6 +72,13 @@ def fetch(raw_dir: Path, url: str = SOURCE.url, now: datetime | None = None) -> 
     return final, manifest
 
 
+RAW_NAME_RE = re.compile(r"^fh6_cars_\d{8}_[0-9a-f]{12}\.json$")
+
+
 def latest_raw_file(raw_dir: Path) -> Path | None:
-    files = sorted((raw_dir / "milleni").glob("fh6_cars_*.json"), key=lambda p: p.stat().st_mtime)
+    """The newest downloaded raw file. Only exact raw names match, never `<raw>.manifest.json` or other files."""
+    files = sorted(
+        (p for p in (raw_dir / "milleni").glob("fh6_cars_*.json") if RAW_NAME_RE.match(p.name)),
+        key=lambda p: (p.stat().st_mtime, p.name),
+    )
     return files[-1] if files else None
