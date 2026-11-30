@@ -59,6 +59,13 @@ What is known:
 4. milleni estimates it with a lap-simulation model fitted to ~30 known builds (typical ±1 PI, 10 % of builds off by >7 PI). [VERIFIED claim]
 5. ForzaLabs states its build data is collected per car. Per-part PI numbers sit behind sign-in/premium. [GAP]
 
+6. The official Forza support article on PI (written for FH3/FH2; not confirmed for FH6) says PI ranks a car by its best
+   lap time on a mathematically generated test track, and class boundaries are set from that data. [VERIFIED as the
+   article's wording; HYPOTHESIS that FH6 works the same]
+   https://support.forza.net/hc/en-us/articles/360005372033-FH3-Performance-Index-and-Classes
+7. Other public FH6 sites checked on 2026-11-30 (fh6meta.com, forzahorizonhub.com, forza.net/fh6engines,
+   calculators.games, apextunehub.com) give no per-part PI and no build-with-parts PI data. [VERIFIED]
+
 Consequences for FH6 Ultimate:
 
 - We **cannot** claim an exact PI for an arbitrary build. Any PI we compute is an *estimate* and must be labelled with its

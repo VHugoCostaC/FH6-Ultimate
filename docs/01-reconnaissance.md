@@ -120,6 +120,15 @@ This is **compatibility only** (which part names a car can fit). It carries **no
 - `/forza-horizon-6/vehicle-upgrades/cars/<slug>` is a per-car "upgrade explorer": engine swap, aspiration and drivetrain
   selectors, then the installable part **names** per slot (no price, no PI or stat effect per part), followed by the same
   build table filtered to that car (e.g. 846 builds for the 1932 Ford De Luxe Five-Window Coupe).
+- **HAR capture provided by Hugo (not committed; it contains session tokens).** The build list is served by
+  `POST /.netlify/functions/fh6_vehicle_list_upgrades` with `{limit, offset, filters{minRating, maxRating, minSpeed, …},
+  sort}` and returns `{total, totalAll, builds[]}`. Each build has `id, buildKey (sha1), vehicleId, vehicleName, rating
+  (= PI), drivetrain, cost, six ratings, powerHp, torqueFtlb, weightLb, frontDisplacementPct, engineDisplacementCc, mech/aero
+  balance, aero efficiency, brake/accel/top speed/lateral g, upgradeCount, tireCompound, sourceImageDirectory, updatedAt`.
+  **No list of installed parts.** Lookups (manufacturers, countries) go through a GraphQL-style `fh6_vehicle_upgrades`
+  function. Many builds sit exactly on class caps (400, 500, 800) and `sourceImageDirectory` looks like
+  `1_0_1_2_3_800`. [HYPOTHESIS] The builds are a systematic sweep of configuration × tyre × class cap (possibly the
+  game's own auto-upgrade), captured from the game; this is not confirmed.
 - No per-part PI delta was found anywhere in the signed-in area.
 - [HYPOTHESIS] The build PI and stats are values recorded from the game ("collected"), which would make them ground truth.
   The site does not say how they were collected, so this is not confirmed.
