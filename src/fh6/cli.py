@@ -1,4 +1,4 @@
-"""Command line: `fh6 data fetch|validate|import|status` and `fh6 serve`."""
+"""Command line: `fh6 data fetch|validate|import|status`, `fh6 telemetry record|inspect` and `fh6 serve`."""
 
 from __future__ import annotations
 
@@ -103,6 +103,49 @@ def _cmd_status(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_telemetry_record(args: argparse.Namespace) -> int:
+    from datetime import UTC, datetime
+
+    from fh6.telemetry.tools import record
+
+    paths = get_paths()
+    out = Path(args.out) if args.out else paths.telemetry / f"record_{datetime.now(UTC):%Y%m%d_%H%M%S}.bin"
+    print(
+        f"Listening on 127.0.0.1:{args.port} for {args.seconds:g} s. In FH6: Settings > HUD and Gameplay > Data Out on,"
+    )
+    print(f"IP 127.0.0.1, port {args.port}. Then drive (packets are sent only while driving).")
+    n = record(args.port, args.seconds, out)
+    print(f"Recorded {n} packets -> {out}")
+    if n:
+        return _print_inspect(out)
+    print("No packets received. Check the Data Out settings and that you were driving.", file=sys.stderr)
+    return 1
+
+
+def _print_inspect(path: Path) -> int:
+    from fh6.telemetry.tools import inspect
+
+    r = inspect(path)
+    print(
+        f"Packets: {r['packets']}  sizes: {r['sizes']}  driving: {r['driving_packets']}  unparseable: {r['unparseable']}"
+    )
+    for c in r["layout_checks"]:
+        print(f"  [{'ok' if c['ok'] else 'FAIL'}] {c['check']}: {c['detail']}")
+    for i in r["identities"]:
+        print(
+            f"  CarOrdinal {i['car_ordinal']}  class {i['class_index']}  PI {i['pi']}  drivetrain {i['drivetrain_type']}  "
+            f"cylinders {i['cylinders']}  ({i['packets']} packets)"
+        )
+    print(
+        f"  Peak power {r['peak_power_kw']:.1f} kW, peak torque {r['peak_torque_nm']:.1f} N·m (over this recording)"
+    )
+    return 0
+
+
+def _cmd_telemetry_inspect(args: argparse.Namespace) -> int:
+    return _print_inspect(Path(args.file))
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -140,6 +183,19 @@ def build_parser() -> argparse.ArgumentParser:
     im.set_defaults(func=_cmd_import)
     s = dsub.add_parser("status", help="list fetch and validation runs")
     s.set_defaults(func=_cmd_status)
+
+    from fh6.telemetry.listener import DEFAULT_PORT
+
+    tel = sub.add_parser("telemetry", help="FH6 Data Out: record and inspect real packets")
+    tsub = tel.add_subparsers(dest="tel_cmd", required=True)
+    tr = tsub.add_parser("record", help="record packets from the game into a file and check them")
+    tr.add_argument("--port", type=int, default=DEFAULT_PORT)
+    tr.add_argument("--seconds", type=float, default=15)
+    tr.add_argument("--out", help="output file (default: data/telemetry/record_<time>.bin)")
+    tr.set_defaults(func=_cmd_telemetry_record)
+    ti = tsub.add_parser("inspect", help="check a recorded file against the documented packet layout")
+    ti.add_argument("file")
+    ti.set_defaults(func=_cmd_telemetry_inspect)
 
     sv = sub.add_parser("serve", help="run the local API on 127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)

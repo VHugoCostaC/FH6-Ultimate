@@ -47,7 +47,7 @@ together with an aspiration change, because the source lists aspiration options 
 - `parts_sha1` is the build's fingerprint (`engine/fingerprint.py`): car + non-stock conversions + non-stock parts, by
   name.
 - `observation`: a value read in game (`pi`, `power`, `torque`, `weight`, `front_pct`, `top_speed`, six ratings) in the
-  unit it was read in, with method `ingame_screen` (later `telemetry`, `save_import`). It belongs to the fingerprint it was
+  unit it was read in, with method `ingame_screen` or `telemetry` (Data Out capture, doc 09); `save_import` is reserved. It belongs to the fingerprint it was
   recorded with: if the build's parts change, old measurements are kept but marked as being for an earlier version and
   no longer used. The calculator shows measured power, torque and weight next to the computed figures, which is how the
   torque-gain rule (§1) will be verified.

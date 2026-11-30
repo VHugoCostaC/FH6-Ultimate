@@ -25,6 +25,10 @@ class Paths:
         return self.data / "reports"
 
     @property
+    def telemetry(self) -> Path:
+        return self.data / "telemetry"
+
+    @property
     def database(self) -> Path:
         return self.data / "fh6.sqlite"
 

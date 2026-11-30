@@ -450,3 +450,47 @@ export const buildsApi = {
     send<SavedBuild>("POST", `/api/builds/${id}/observations`, { metric, value, unit, note }),
   removeObservation: (id: number) => send<{ deleted: number }>("DELETE", `/api/observations/${id}`),
 };
+
+export interface CaptureCheck {
+  check: string;
+  level: "block" | "confirm";
+  ok: boolean | null;
+  detail: string;
+}
+
+export interface CaptureStatus {
+  active: boolean;
+  build_id?: number;
+  port?: number;
+  packets?: number;
+  driving_packets?: number;
+  bad_packets?: number;
+  sizes?: Record<string, number>;
+  car?: {
+    car_ordinal: number;
+    class_code: string | null;
+    pi: number;
+    drivetrain: string | null;
+    num_cylinders: number;
+    packets: number;
+  } | null;
+  peaks?: {
+    power_kw: number | null;
+    power_rpm: number | null;
+    torque_nm: number | null;
+    torque_rpm: number | null;
+    engine_max_rpm: number | null;
+    full_throttle_seen: boolean;
+  };
+  checks?: CaptureCheck[];
+  layout?: { check: string; ok: boolean; detail: string }[];
+  can_save?: boolean;
+  needs_confirmation?: string[];
+}
+
+export const captureApi = {
+  start: (buildId: number, port: number) => send<CaptureStatus>("POST", "/api/captures", { build_id: buildId, port }),
+  current: () => getJson<CaptureStatus>("/api/captures/current"),
+  stop: (save: boolean, confirm: string[], recordPeaks: boolean) =>
+    send<{ saved: boolean }>("POST", "/api/captures/current/stop", { save, confirm, record_peaks: recordPeaks }),
+};

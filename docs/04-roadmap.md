@@ -44,7 +44,7 @@ the priorities in the mission; later phases can start once their inputs are stab
 - Build calculator UI.
 - **Exit:** exact figures match in-game observations; PI error documented (MAE, p90, n).
 
-## Phase 4b — Telemetry capture (exact PI)
+## Phase 4b — Telemetry capture (exact PI) — implemented, see [09-telemetry-capture.md](09-telemetry-capture.md); format to confirm on real packets
 - UDP Data Out listener and parser (official FH6 field list), validated on real packets Hugo records.
 - Verify the hypotheses: `CarOrdinal` = game car id, telemetry PI = upgrade-screen PI, byte order.
 - "Measure in game" workflow per build, mismatch detection, guided full-throttle pull for peak power/torque.

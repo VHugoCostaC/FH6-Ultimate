@@ -10,6 +10,7 @@ import {
   type SavedBuild,
   type Spec,
 } from "./api";
+import { Capture } from "./Capture";
 import { MISSING, num, value } from "./format";
 import { go, href } from "./router";
 import { ClassBadge } from "./Vehicles";
@@ -446,8 +447,9 @@ function Measurements({
       <h2>Measured in game</h2>
       <p className="small">
         Read the values on the in-game upgrade screen for exactly this build and enter them here. They become the build's
-        MEASURED figures. Automatic capture via Data Out comes in Phase 4b.
+        MEASURED figures, or capture the PI straight from the game below.
       </p>
+      {!changed && <Capture buildId={saved.build.id} onSaved={() => void buildsApi.get(saved.build.id).then(onChange)} />}
       {changed ? (
         <p className="problem warning">Save the build first: measurements are tied to the saved parts.</p>
       ) : (
@@ -492,6 +494,7 @@ function Measurements({
                   {value(o.value)} {o.unit ?? ""}
                 </td>
                 <td className="small">
+                  {o.method === "telemetry" ? "Data Out · " : ""}
                   {o.observed_at.slice(0, 16).replace("T", " ")}
                   {!o.current && " · for an earlier version of this build"}
                   {o.note && ` · ${o.note}`}
