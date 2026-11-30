@@ -104,6 +104,26 @@ This is **compatibility only** (which part names a car can fit). It carries **no
   [HYPOTHESIS] Their gated upgrade database is a catalogue of in-game observations (PI and stats after each part).
 - No PI formula, PI delta table, or tuning formula is exposed on any public page. [GAP]
 
+### 1.4b Signed-in area (inspected 2026-11-30 with Hugo's own logged-in session) [VERIFIED]
+
+- `/forza-horizon-6/vehicle-upgrades/all-upgrades` is titled *"All Forza Horizon 6 Builds — Complete database of
+  335806 upgrade combinations"*, with the note that more cars and combinations *"are actively being collected"*.
+  It is a list of **builds**, not of parts.
+- Each build row has: vehicle, class badge, **PI** (shown in card view, e.g. D 400, C 500, D 397), drive, make, type,
+  tyre compound, total cost (CR), six ratings, power, torque, weight, power-to-weight, displacement, front %, mech/aero
+  balance, aero efficiency, **number of upgrades installed**, 0–60, 0–100, top speed, 60–0, 100–0, lateral g at 60/120,
+  DLC and rare flags. Filters: class (R…D), drivetrain, car type (38), tyre compound, manufacturer, country, advanced
+  filters; column groups Basic / Limitations / Performance / Technical / Simulation; imperial/metric; table/cards; 100 rows
+  per "Load more".
+- **Which parts each build contains is not in the list.** It is on `/forza-horizon-6/builds/<id>`, a path disallowed by
+  robots.txt (`/*/builds/`). That page was **not** opened.
+- `/forza-horizon-6/vehicle-upgrades/cars/<slug>` is a per-car "upgrade explorer": engine swap, aspiration and drivetrain
+  selectors, then the installable part **names** per slot (no price, no PI or stat effect per part), followed by the same
+  build table filtered to that car (e.g. 846 builds for the 1932 Ford De Luxe Five-Window Coupe).
+- No per-part PI delta was found anywhere in the signed-in area.
+- [HYPOTHESIS] The build PI and stats are values recorded from the game ("collected"), which would make them ground truth.
+  The site does not say how they were collected, so this is not confirmed.
+
 ### 1.5 Interactive features [VERIFIED]
 
 Car list filters (manufacturer, class, year, drivetrain) and sort; upgrade search with free text, category chips with car

@@ -74,7 +74,8 @@ Consequences for FH6 Ultimate:
 
 | Item | Why missing | Mitigation |
 |---|---|---|
-| ForzaLabs upgrade DB, builds, tuning calculator, build comparison, championship advisor | Sign-in and/or premium | Hugo signs in himself and we document *observable behaviour only*; or skip. |
+| ForzaLabs build DB (335,806 builds with PI and stats) | Viewable with Hugo's login, but the part list of each build sits under `/*/builds/`, which robots.txt disallows, and the ToS claims ownership | Not imported. Usable only for manual spot-checks by Hugo. Our ground truth comes from Hugo's own game. |
+| ForzaLabs tuning calculator, build comparison, championship advisor | Not yet inspected (signed-in session now available) | Inspect for observable behaviour only. |
 | Per-part PI deltas | Not stored in game data exports seen; labs gated | Estimation model + in-game ground-truth collection. |
 | Upgraded-build acceleration/braking/grip | Not stored by the game for upgraded cars (per milleni) | Simulation estimates, labelled "not validated". |
 | Interactions between parts on PI | Not observable without ground truth | Never assume additivity; test it. |
