@@ -14,7 +14,8 @@ import { Capture } from "./Capture";
 import { parseSpec } from "./Optimizer";
 import { MISSING, num, value } from "./format";
 import { go, href } from "./router";
-import { ClassBadge } from "./Vehicles";
+import { ClassBadge } from "./Cards";
+import { PageHeader } from "./Layout";
 
 // Build calculator. Every figure comes from the local engine (POST /api/calc) with its status; this screen never
 // computes or rounds a value into something more certain than the engine says it is.
@@ -100,6 +101,14 @@ function BuildHome() {
     return () => clearTimeout(t);
   }, [q]);
   return (
+    <>
+    <PageHeader
+      eyebrow="Builds"
+      title="Build Calculator"
+      sub="Pick a car, then choose parts slot by slot. Cost, weight, power and PI update as you go; PI is labelled measured or estimated."
+      crumbs={[{ label: "Builds" }, { label: "Build calculator" }]}
+      actions={<a className="btn" href={href("optimize")}>Let the recommender pick →</a>}
+    />
     <div className="split">
       <section className="panel">
         <h2>New build</h2>
@@ -113,7 +122,7 @@ function BuildHome() {
             </li>
           ))}
         </ul>
-        <p className="muted">Or open a car in Vehicles and use “Build calculator”.</p>
+        <p className="muted">Or open any car page and press “Build calculator”.</p>
       </section>
       <section className="panel">
         <h2>Saved builds</h2>
@@ -147,6 +156,7 @@ function BuildHome() {
         )}
       </section>
     </div>
+    </>
   );
 }
 
@@ -204,9 +214,17 @@ function Calculator({ buildId, initial }: { buildId: number | null; initial: Spe
 
   return (
     <>
-      <a className="back" href={href(`vehicles/${result.car.id}`)}>
-        ← {result.car.name}
-      </a>
+      <PageHeader
+        eyebrow="Build Calculator"
+        title={result.car.name}
+        crumbs={[{ label: "Builds" }, { label: "Build calculator", href: href("build") }, { label: result.car.name }]}
+        actions={
+          <>
+            <a className="btn" href={href(`vehicles/${result.car.id}`)}>Car page</a>
+            <a className="btn primary" href={href("optimize", new URLSearchParams({ car: String(spec.car_id), start: JSON.stringify(spec) }))}>Optimize this build</a>
+          </>
+        }
+      />
       <div className="calc">
         <div>
           <section className="panel">

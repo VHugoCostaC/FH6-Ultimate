@@ -1,61 +1,47 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, type IssuesPage, type Meta, type Run, type Severity } from "./api";
+import { Compare, GroupIndex, TopLists } from "./Browse";
 import { BuildCalculator } from "./BuildCalculator";
 import { CarDetail } from "./CarDetail";
+import { Home } from "./Home";
+import { PageHeader, Shell } from "./Layout";
 import { Optimizer } from "./Optimizer";
-import { href, useRoute } from "./router";
+import { useRoute } from "./router";
 import { UpgradesPage } from "./Upgrades";
 import { Vehicles } from "./Vehicles";
 
-// Screens: data status (provenance and validation), vehicle list, car detail. Upgrade catalogue (Phase 3), build calculator (Phase 4).
-// Optimizer (Phase 5). This app deliberately shows nothing it cannot back with data.
+// Routes. Page structure follows the reference site (home, browse, top lists, upgrades, builds); data status keeps the
+// provenance and validation view. The app deliberately shows nothing it cannot back with data.
 
 export function App() {
   const route = useRoute();
-  const [lastList, setLastList] = useState("#/vehicles");
   const section = route.path[0] ?? "";
-  useEffect(() => {
-    if (section === "vehicles" && route.path.length === 1) setLastList(window.location.hash);
-  }, [section, route]);
-
   return (
-    <div className="shell">
-      <header className="top">
-        <span className="brand">FH6 ULTIMATE</span>
-        <nav>
-          <a className={`nav-item ${section === "vehicles" ? "active" : ""}`} href={lastList}>
-            Vehicles
-          </a>
-          <a className={`nav-item ${section === "upgrades" ? "active" : ""}`} href={href("upgrades")}>
-            Upgrades
-          </a>
-          <a className={`nav-item ${section === "build" ? "active" : ""}`} href={href("build")}>
-            Build calculator
-          </a>
-          <a className={`nav-item ${section === "optimize" ? "active" : ""}`} href={href("optimize")}>
-            Optimizer
-          </a>
-          <a className={`nav-item ${section === "" ? "active" : ""}`} href={href("")}>
-            Data status
-          </a>
-        </nav>
-      </header>
-      <main>
-        {section === "vehicles" && route.path[1] ? (
-          <CarDetail id={Number(route.path[1])} back={lastList} />
-        ) : section === "vehicles" ? (
-          <Vehicles query={route.query} />
-        ) : section === "build" ? (
-          <BuildCalculator query={route.query} />
-        ) : section === "optimize" ? (
-          <Optimizer query={route.query} />
-        ) : section === "upgrades" ? (
-          <UpgradesPage tab={route.path[1]} query={route.query} />
-        ) : (
-          <StatusPage />
-        )}
-      </main>
-    </div>
+    <Shell path={route.path}>
+      {section === "vehicles" && route.path[1] ? (
+        <CarDetail id={Number(route.path[1])} query={route.query} />
+      ) : section === "vehicles" ? (
+        <Vehicles query={route.query} />
+      ) : section === "manufacturers" ? (
+        <GroupIndex kind="make" />
+      ) : section === "types" ? (
+        <GroupIndex kind="type" />
+      ) : section === "top" ? (
+        <TopLists which={route.path[1]} />
+      ) : section === "compare" ? (
+        <Compare query={route.query} />
+      ) : section === "build" ? (
+        <BuildCalculator query={route.query} />
+      ) : section === "optimize" ? (
+        <Optimizer query={route.query} />
+      ) : section === "upgrades" ? (
+        <UpgradesPage tab={route.path[1]} query={route.query} />
+      ) : section === "data" ? (
+        <StatusPage />
+      ) : (
+        <Home />
+      )}
+    </Shell>
   );
 }
 
@@ -77,6 +63,12 @@ function StatusPage() {
 
   return (
     <>
+      <PageHeader
+        eyebrow="Tools"
+        title="Data Sources & Validation"
+        sub="Every imported file, its hash, and every issue the validator found. Values are shown exactly as found in the source."
+        crumbs={[{ label: "Tools" }, { label: "Data sources" }]}
+      />
       {error && (
         <div className="panel error">
           Cannot reach the local API ({error}). Start it with <code>fh6 serve</code>.

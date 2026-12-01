@@ -12,7 +12,8 @@ import {
 import { figureText } from "./BuildCalculator";
 import { num } from "./format";
 import { href } from "./router";
-import { ClassBadge, useClasses } from "./Vehicles";
+import { ClassBadge, classStyle, useClasses } from "./Cards";
+import { PageHeader, Segmented } from "./Layout";
 
 // Build optimizer (Phase 5). The search runs in the local engine; this screen only shows what it returns, with its
 // labels: EXHAUSTIVE or INCOMPLETE for the search, and MEASURED / STOCK / "not confirmed" for each result's PI.
@@ -102,20 +103,36 @@ function CarPicker() {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <section className="panel">
-      <h2>Optimizer</h2>
-      <Scope />
-      <input className="search" placeholder="Search a car" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="pick-list">
-        {cars.map((c) => (
-          <li key={c.id}>
-            <a href={href("optimize", new URLSearchParams({ car: String(c.id) }))}>
-              <ClassBadge code={c.class_code} pi={c.pi} /> {c.name}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <PageHeader
+        eyebrow="Builds"
+        title="Build Recommender"
+        sub="Pick a car and a target class. The best part combinations are found automatically, exhaustively where the search space allows."
+        crumbs={[{ label: "Builds" }, { label: "Build recommender" }]}
+      />
+      <section className="panel steps">
+        <ol className="stepper">
+          <li className="on">Choose a car</li>
+          <li>Pick a class</li>
+          <li>Get the best builds</li>
+        </ol>
+        <input className="search" autoFocus placeholder="Search a car: name, make or model" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ul className="pick-list">
+          {cars.map((c) => (
+            <li key={c.id}>
+              <a href={href("optimize", new URLSearchParams({ car: String(c.id) }))}>
+                <ClassBadge code={c.class_code} pi={c.pi} /> {c.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">Or press “Find best builds” on any car page.</p>
+      </section>
+      <section className="panel">
+        <h2>What it optimizes</h2>
+        <Scope />
+      </section>
+    </>
   );
 }
 
@@ -207,12 +224,44 @@ function OptimizerForm({ carId, start, initialClass }: { carId: number; start: S
 
   return (
     <>
-      <a className="back" href={href("optimize")}>
-        ← Optimizer
-      </a>
+      <PageHeader
+        eyebrow="Build Recommender"
+        title={out?.car.name ?? "Loading…"}
+        crumbs={[{ label: "Builds" }, { label: "Build recommender", href: href("optimize") }, { label: out?.car.name ?? `Car ${carId}` }]}
+        actions={
+          <>
+            <a className="btn" href={href(`vehicles/${carId}`)}>Car page</a>
+            <a className="btn" href={calcLink(start)}>Build calculator</a>
+          </>
+        }
+      />
       <section className="panel">
-        <h2>Optimize: {out?.car.name ?? `car ${carId}`}</h2>
-        <Scope />
+        <h2>Target class</h2>
+        <div className="classstrip big" role="radiogroup" aria-label="Target class">
+          <button className={`classchip ${cls === "" ? "on" : ""}`} onClick={() => setCls("")} role="radio" aria-checked={cls === ""}>
+            Any
+          </button>
+          {classes.map((c) => (
+            <button
+              key={c.code}
+              role="radio"
+              aria-checked={cls === c.code}
+              className={`classchip ${cls === c.code ? "on" : ""}`}
+              style={{ borderColor: cls === c.code ? (c.color ?? undefined) : undefined }}
+              onClick={() => setCls(c.code)}
+              title={`PI up to ${c.max_pi}`}
+            >
+              <span className="chip-code" style={classStyle(c.color)}>
+                {c.code}
+              </span>
+              ≤ {c.max_pi}
+            </button>
+          ))}
+        </div>
+        <details className="scope">
+          <summary>What the recommender optimizes, and what it cannot</summary>
+          <Scope />
+        </details>
         <p className="small">
           Starting point:{" "}
           {changed === 0 ? "stock car" : `the build from the calculator (${changed} choice${changed === 1 ? "" : "s"})`}. Slots
@@ -225,17 +274,6 @@ function OptimizerForm({ carId, start, initialClass }: { carId: number; start: S
               {info.objectives.map((o) => (
                 <option key={o} value={o}>
                   {OBJECTIVE_LABEL[o] ?? o}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Class
-            <select value={cls} onChange={(e) => setCls(e.target.value)}>
-              <option value="">Any class</option>
-              {classes.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} (PI up to {c.max_pi})
                 </option>
               ))}
             </select>
@@ -288,8 +326,8 @@ function OptimizerForm({ carId, start, initialClass }: { carId: number; start: S
           ))}
         </details>
         <p>
-          <button onClick={run} disabled={busy}>
-            {busy ? "Searching…" : "Search"}
+          <button className="btn primary" onClick={run} disabled={busy}>
+            {busy ? "Searching…" : "Search again"}
           </button>
         </p>
         {error && <p className="problem error">{error}</p>}
@@ -300,6 +338,7 @@ function OptimizerForm({ carId, start, initialClass }: { carId: number; start: S
 }
 
 function Results({ out }: { out: OptimizeOut }) {
+  const [view, setView] = useState<"cards" | "table">("cards");
   const s = out.scope;
   const limit = out.limits.pi_limit;
   const first = out.runs[0]?.results ?? [];
@@ -369,8 +408,20 @@ function Results({ out }: { out: OptimizeOut }) {
             {num(run.stats.nodes)} nodes, {run.stats.seconds} s
             {run.stats.rejected > 0 && `, ${run.stats.rejected} build(s) left out because their measured PI is over the limit`}.
           </p>
+          {run.results.length > 0 && (
+            <div className="resultbar inpanel">
+              <strong>{run.results.length} builds</strong>
+              <Segmented label="View" value={view} options={[{ value: "cards", label: "▦ Cards" }, { value: "table", label: "☰ Table" }]} onChange={setView} />
+            </div>
+          )}
           {run.results.length === 0 ? (
             <p className="muted">No build meets the limits.</p>
+          ) : view === "cards" ? (
+            <div className="buildgrid">
+              {run.results.map((r) => (
+                <BuildCard key={r.fingerprint} r={r} />
+              ))}
+            </div>
           ) : (
             <table className="grid">
               <thead>
@@ -416,6 +467,54 @@ function Results({ out }: { out: OptimizeOut }) {
         </ul>
       </section>
     </>
+  );
+}
+
+function BuildCard({ r }: { r: OptimizeResult }) {
+  const eq = Object.entries(r.equivalent_options);
+  return (
+    <article className={`buildcard ${r.rank === 1 ? "top" : ""}`}>
+      <header>
+        <span className="build-rank">#{r.rank}</span>
+        {r.pi.pi !== null ? (
+          <span title={r.pi.note} className="build-pi">
+            <ClassBadge code={r.pi.class_code} pi={r.pi.pi} size="lg" />
+          </span>
+        ) : (
+          <span className="pi-unknown">PI ?</span>
+        )}
+        <span className={`fig-status s-${r.pi.status}`}>{r.pi.status === "ESTIMATED" ? "≈ estimated" : r.pi.status.toLowerCase()}</span>
+      </header>
+      <p className={`small ${piUncertain(r.pi) ? "warn" : "muted"}`}>{piText(r.pi)}</p>
+      <dl className="build-figs">
+        <div>
+          <dt>Power</dt>
+          <dd>{figureText(r.figures.power_kw)}</dd>
+        </div>
+        <div>
+          <dt>Weight</dt>
+          <dd>{figureText(r.figures.mass)}</dd>
+        </div>
+        <div>
+          <dt>Cost</dt>
+          <dd>{figureText(r.figures.cost)}</dd>
+        </div>
+      </dl>
+      <h4>{r.changes.length === 0 ? "Stock car" : `${r.changes.length} upgrade${r.changes.length === 1 ? "" : "s"}`}</h4>
+      <ul className="build-parts">
+        {r.changes.map((c) => (
+          <li key={c.what + c.name}>
+            <span>{c.what}</span>
+            <b>{c.name}</b>
+          </li>
+        ))}
+      </ul>
+      {eq.length > 0 && <p className="small muted">Same figures: {eq.map(([slot, names]) => `${slot}: ${names.join(", ")}`).join(" · ")}</p>}
+      {r.pi.ignored && r.pi.ignored.length > 0 && <p className="small muted">Not in the PI estimate: {r.pi.ignored.join("; ")}</p>}
+      <a className="btn" href={calcLink(r.spec)}>
+        Open in calculator →
+      </a>
+    </article>
   );
 }
 

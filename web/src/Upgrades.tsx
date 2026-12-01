@@ -12,8 +12,9 @@ import {
   type UpgradeOption,
 } from "./api";
 import { MISSING, num, value } from "./format";
+import { ClassBadge } from "./Cards";
+import { PageHeader, SearchIcon } from "./Layout";
 import { go, href } from "./router";
-import { ClassBadge } from "./Vehicles";
 
 // Upgrade catalogue screens. Everything shown is the source's list as stored; nothing is computed here. Effects of a
 // build (power, weight, PI) belong to the Phase 4 engine.
@@ -197,17 +198,28 @@ function OptionTable({ options }: { options: UpgradeOption[] }) {
 // --------------------------------------------------------------------------------------------- upgrades page
 
 export function UpgradesPage({ tab, query }: { tab: string | undefined; query: URLSearchParams }) {
+  const engines = tab === "engines";
   return (
     <>
-      <div className="tabs page-tabs">
-        <a className={tab !== "engines" ? "on" : ""} href={href("upgrades")}>
-          Parts: which cars fit a part
+      <PageHeader
+        eyebrow="Forza Horizon 6 · Upgrades"
+        title={engines ? "Engine Swap Search" : "Upgrade & Customization Search"}
+        sub={
+          engines
+            ? "Every engine offered as a swap, its output range, and the cars that can take it."
+            : "Find a part, a body kit or a conversion and see which cars can fit it, where in the tree it sits and what it costs."
+        }
+        crumbs={[{ label: "Upgrades" }, { label: engines ? "Engine swaps" : "Upgrade search" }]}
+      />
+      <div className="tabbar pagetabs">
+        <a className={!engines ? "on" : ""} href={href("upgrades")}>
+          Parts & conversions
         </a>
-        <a className={tab === "engines" ? "on" : ""} href={href("upgrades/engines")}>
+        <a className={engines ? "on" : ""} href={href("upgrades/engines")}>
           Engine swaps
         </a>
       </div>
-      {tab === "engines" ? <EngineSwaps query={query} /> : <PartSearch query={query} />}
+      {engines ? <EngineSwaps query={query} /> : <PartSearch query={query} />}
     </>
   );
 }
@@ -221,8 +233,21 @@ function setQuery(path: string, query: URLSearchParams, changes: Record<string, 
   go(path, q, true);
 }
 
+/** Areas (category chips) with the number of distinct part names in each, in catalogue order. */
+export function areaChips(slots: PartSlot[]): { area: string; names: number; slots: number }[] {
+  const out = new Map<string, { area: string; names: number; slots: number }>();
+  for (const s of slots) {
+    const a = out.get(s.area) ?? { area: s.area, names: 0, slots: 0 };
+    a.names += s.names;
+    a.slots += 1;
+    out.set(s.area, a);
+  }
+  return [...out.values()];
+}
+
 function PartSearch({ query }: { query: URLSearchParams }) {
   const slot = query.get("slot");
+  const area = query.get("area");
   const q = query.get("q");
   const name = query.get("name");
   const [slots, setSlots] = useState<PartSlot[] | null>(null);
@@ -245,37 +270,55 @@ function PartSearch({ query }: { query: URLSearchParams }) {
   useEffect(() => {
     setNames(null);
     upgradesApi
-      .names(slot, q)
+      .names(slot, q, area)
       .then(setNames)
       .catch((e: unknown) => setError(String(e)));
-  }, [slot, q]);
+  }, [slot, q, area]);
 
   if (error) return <p className="panel error">{error}</p>;
+  const chips = slots ? areaChips(slots) : [];
+  const areaSlots = slots?.filter((s) => !area || s.area === area) ?? [];
   return (
     <>
-      <section className="panel filters">
-        <div className="filter-row">
-          <label>
-            Slot
-            <select value={slot ?? ""} onChange={(e) => setQuery("upgrades", query, { slot: e.target.value, name: null })}>
-              <option value="">Any</option>
-              {slots?.map((s) => (
-                <option key={s.slot_type} value={s.slot_type}>
-                  {s.area} · {s.slot_type} ({s.cars} cars)
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grow">
-            Part name or manufacturer
+      <section className="filterbar">
+        <div className="filterbar-main">
+          <label className="searchbox grow">
+            <SearchIcon />
             <input
               key={q ?? ""}
               defaultValue={q ?? ""}
-              placeholder="e.g. Race Intake, Twin Turbo, Nismo"
+              placeholder="Search parts: e.g. Race Intake, Twin Turbo, a brand…"
               onKeyDown={(e) => e.key === "Enter" && setQuery("upgrades", query, { q: e.currentTarget.value.trim(), name: null })}
               onBlur={(e) => e.currentTarget.value.trim() !== (q ?? "") && setQuery("upgrades", query, { q: e.currentTarget.value.trim(), name: null })}
             />
           </label>
+          <label className="field">
+            <span>Slot</span>
+            <select value={slot ?? ""} onChange={(e) => setQuery("upgrades", query, { slot: e.target.value, name: null })}>
+              <option value="">{area ? `All ${area} slots` : "All slots"}</option>
+              {areaSlots.map((s) => (
+                <option key={s.slot_type} value={s.slot_type}>
+                  {area ? "" : `${s.area} · `}
+                  {s.slot_type} ({s.cars} cars)
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="catchips" role="group" aria-label="Categories">
+          <button className={`catchip ${!area ? "on" : ""}`} onClick={() => setQuery("upgrades", query, { area: null, slot: null, name: null })}>
+            All categories
+          </button>
+          {chips.map((c) => (
+            <button
+              key={c.area}
+              className={`catchip ${area === c.area ? "on" : ""}`}
+              onClick={() => setQuery("upgrades", query, { area: area === c.area ? null : c.area, slot: null, name: null })}
+              title={`${c.slots} slots`}
+            >
+              {c.area} <small>{num(c.names)}</small>
+            </button>
+          ))}
         </div>
         <p className="muted">{totals}</p>
       </section>
@@ -317,13 +360,13 @@ function PartSearch({ query }: { query: URLSearchParams }) {
                 </table>
               </div>
               {names.total > names.items.length && (
-                <p className="muted">Showing the {names.items.length} offered on most cars. Narrow by slot or name.</p>
+                <p className="muted">Showing the {names.items.length} offered on most cars. Narrow by category, slot or name.</p>
               )}
             </>
           )}
         </section>
         <section className="panel">
-          {slot && name ? <PartCars slot={slot} name={name} /> : <p className="muted">Pick a part to see which cars can fit it.</p>}
+          {slot && name ? <PartCars slot={slot} name={name} /> : <div className="empty inpanel">Pick a part to see which cars can fit it.</div>}
         </section>
       </div>
     </>
@@ -402,10 +445,10 @@ function EngineSwaps({ query }: { query: URLSearchParams }) {
 
   return (
     <>
-      <section className="panel filters">
-        <label className="grow">
+      <section className="filterbar">
+        <label className="searchbox grow">
+          <SearchIcon />
           <input
-            className="search"
             key={q ?? ""}
             defaultValue={q ?? ""}
             placeholder="Search engine, family or donor car"
@@ -457,7 +500,7 @@ function EngineSwaps({ query }: { query: URLSearchParams }) {
         </section>
         <section className="panel">
           {!sel ? (
-            <p className="muted">Pick an engine to see which cars can take it.</p>
+            <div className="empty inpanel">Pick an engine to see which cars can take it.</div>
           ) : (
             <>
               <h2>{sel}</h2>

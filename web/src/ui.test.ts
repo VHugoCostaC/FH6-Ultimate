@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { MISSING, exact, num, value, withUnit } from "./format";
 import { href, parseHash } from "./router";
 import { ticks } from "./CarDetail";
-import { apiQuery, classStyle } from "./Vehicles";
+import { activeFilters, apiQuery, classStyle } from "./Vehicles";
+import { bestIndex } from "./Browse";
+import { groupFor } from "./Layout";
+import { areaChips } from "./Upgrades";
+import { modelTitle } from "./Cards";
 
 describe("format", () => {
   it("shows missing values as a dash, never as zero", () => {
@@ -38,7 +42,50 @@ describe("apiQuery", () => {
     expect(q.get("swaps")).toBeNull();
     expect(q.has("make")).toBe(false);
     expect(q.get("drive_any")).toBe("AWD");
-    expect(q.get("sort")).toBe("pi");
+    expect(q.get("sort")).toBe("name");
+    expect(q.get("limit")).toBe("30");
+    expect(apiQuery(new URLSearchParams(), 5000).get("limit")).toBe("1000");
+  });
+  it("lists active filters as removable chips, without sort or page settings", () => {
+    const f = activeFilters(new URLSearchParams("cls=A&cls=S1&ev=true&sort=pi&view=table&q="));
+    expect(f.map((x) => x[2])).toEqual(["Class: A", "Class: S1", "Power: Electric"]);
+  });
+});
+
+describe("layout", () => {
+  it("maps routes to menu groups", () => {
+    expect(groupFor(["vehicles", "12"])).toBe("cars");
+    expect(groupFor(["optimize"])).toBe("builds");
+    expect(groupFor(["top", "class"])).toBe("top");
+    expect(groupFor([])).toBeNull();
+  });
+  it("strips year and make from card titles", () => {
+    expect(modelTitle({ name: "1999 Make Model X", year: 1999, make: "Make", model: null })).toBe("Model X");
+    expect(modelTitle({ name: "anything", year: 1999, make: "Make", model: "M" })).toBe("M");
+  });
+});
+
+describe("comparison", () => {
+  it("highlights the best value; missing values never win, ties have no winner", () => {
+    expect(bestIndex([300, 500, null], "high")).toBe(1);
+    expect(bestIndex([3.1, 2.9], "low")).toBe(1);
+    expect(bestIndex([5, null], "high")).toBeNull();
+    expect(bestIndex([5, 5], "high")).toBeNull();
+    expect(bestIndex([1, 2], null)).toBeNull();
+  });
+});
+
+describe("upgrade categories", () => {
+  it("sum distinct names per area in catalogue order", () => {
+    const chips = areaChips([
+      { slot_type: "Intake", area: "Engine", cars: 3, names: 4, options: 9 },
+      { slot_type: "Tyres", area: "Tires", cars: 3, names: 2, options: 5 },
+      { slot_type: "Exhaust", area: "Engine", cars: 2, names: 3, options: 6 },
+    ]);
+    expect(chips).toEqual([
+      { area: "Engine", names: 7, slots: 2 },
+      { area: "Tires", names: 2, slots: 1 },
+    ]);
   });
 });
 

@@ -131,10 +131,12 @@ def part_slots() -> dict[str, Any]:
 
 
 @router.get("/api/parts/names")
-def part_names(slot: str | None = None, q: str | None = None, limit: int = 300) -> dict[str, Any]:
-    """Distinct option names (optionally in one slot, filtered by words), with the number of cars offering each."""
+def part_names(
+    slot: str | None = None, q: str | None = None, area: str | None = None, limit: int = 300
+) -> dict[str, Any]:
+    """Distinct option names (optionally in one slot or area, filtered by words), with the number of cars offering each."""
     limit = max(1, min(limit, 1000))
-    where, params = _part_where(slot, q)
+    where, params = _part_where(slot, q, area)
     with open_db() as conn:
         total = conn.execute(
             f"SELECT count(*) FROM (SELECT 1 FROM upgrade_option {where} GROUP BY slot_type, name)", params
@@ -148,9 +150,12 @@ def part_names(slot: str | None = None, q: str | None = None, limit: int = 300) 
     return {"total": total, "items": [dict(r) for r in rows]}
 
 
-def _part_where(slot: str | None, q: str | None) -> tuple[str, list[object]]:
+def _part_where(slot: str | None, q: str | None, area: str | None = None) -> tuple[str, list[object]]:
     where: list[str] = []
     params: list[object] = []
+    if area:
+        where.append("area = ?")
+        params.append(area)
     if slot:
         where.append("slot_type = ?")
         params.append(slot)

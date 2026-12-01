@@ -321,8 +321,8 @@ export const upgradesApi = {
     getJson<{ slots: PartSlot[]; totals: { options: number; base_options: number; subtree_options: number; conversion_entries: number; cars: number } }>(
       "/api/parts/slots",
     ),
-  names: (slot: string | null, q: string | null) =>
-    getJson<{ total: number; items: PartName[] }>(`/api/parts/names?${qs({ slot, q })}`),
+  names: (slot: string | null, q: string | null, area: string | null = null) =>
+    getJson<{ total: number; items: PartName[] }>(`/api/parts/names?${qs({ slot, q, area })}`),
   partCars: (slot: string, name: string) =>
     getJson<{ total: number; cars: PartCar[] }>(`/api/parts/cars?${qs({ slot, name })}`),
   engines: (q: string | null) => getJson<{ total: number; items: EngineSwapRow[] }>(`/api/engine-swaps?${qs({ q })}`),

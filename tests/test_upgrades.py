@@ -183,6 +183,11 @@ def test_which_cars_fit_a_part(client: TestClient) -> None:
     assert twin["cars"][0]["offers"][0]["manufacturer"] == "Testco"
     slots = {s["slot_type"]: s for s in client.get("/api/parts/slots").json()["slots"]}
     assert slots["Twin Turbo"]["cars"] == 1
+    # Area filter: only names from slots in that area.
+    area = slots["Intake"]["area"]
+    in_area = client.get("/api/parts/names", params={"area": area}).json()["items"]
+    assert in_area and {n["slot_type"] for n in in_area} <= {s for s, v in slots.items() if v["area"] == area}
+    assert client.get("/api/parts/names", params={"area": "No such area"}).json()["total"] == 0
 
 
 def test_engine_swap_browser(client: TestClient) -> None:
