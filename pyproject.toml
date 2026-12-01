@@ -1,0 +1,47 @@
+[project]
+name = "fh6-ultimate"
+version = "0.1.0"
+description = "Local Forza Horizon 6 vehicle/upgrade database, build calculator and tuning platform"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.7,<3",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+]
+
+[project.scripts]
+fh6 = "fh6.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "httpx>=0.27",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fh6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["realdata: needs the real milleni JSON in data/raw (skipped when absent)"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501"]  # long SQL and message strings; the formatter handles code layout
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["fh6"]
+mypy_path = "src"
