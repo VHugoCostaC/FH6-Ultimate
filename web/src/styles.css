@@ -490,3 +490,31 @@ td.best { color: var(--ok); font-weight: 800; background: rgba(60, 207, 110, 0.0
 @media (max-width: 460px) {
   .cardgrid { grid-template-columns: 1fr; }
 }
+
+/* ---------- all builds (build database) ---------- */
+.groupchips { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; }
+.groupchips .catchip { padding: 4px 12px; font-size: 12px; }
+.panel.notice.slim { padding: 10px 14px; margin-bottom: 12px; }
+.buildtable .grid th { white-space: nowrap; }
+.buildtable .grid td { vertical-align: middle; }
+.grid th.sel, .grid td.sel { width: 30px; padding-left: 6px; padding-right: 2px; text-align: center; }
+.tablecard .grid th.sel:first-child, .tablecard .grid td.sel:first-child { padding-left: 12px; }
+.star { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 16px; padding: 0 2px; line-height: 1; }
+.star:hover { color: var(--muted); }
+.star.on { color: var(--accent); }
+.nm { color: var(--dim); }
+th.nmh { color: var(--dim) !important; cursor: help; }
+.est { color: var(--warn); font-weight: 800; margin: 0 3px; }
+.picell { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pi-unknown.sm { font-size: 12px; padding: 1px 8px; border-width: 1px; }
+.vcell { --cls: #5b6470; display: flex; align-items: center; gap: 10px; min-width: 260px; }
+.vthumb { flex-shrink: 0; width: 54px; height: 34px; border-radius: 6px; display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 16px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(115deg, transparent 0 55%, rgba(255, 255, 255, 0.12) 55% 62%, transparent 62%), linear-gradient(135deg, color-mix(in srgb, var(--cls) 75%, #000), color-mix(in srgb, var(--cls) 30%, #111)); border-bottom: 2px solid var(--cls); }
+.vtext { display: flex; flex-direction: column; min-width: 0; }
+a.vname { color: var(--text) !important; font-weight: 700; }
+.buildcard a.vname { font-size: 15px; }
+.vlinks { display: flex; gap: 10px; font-size: 11px; align-items: center; }
+.vlinks a { color: var(--link); }
+.tag.saved { background: var(--accent-soft); color: var(--accent); border-color: transparent; text-transform: none; letter-spacing: 0; }
+.buildcard { border-top: 3px solid var(--cls, var(--line)); }
+.buildcard header .check { font-size: 12px; }

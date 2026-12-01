@@ -4,6 +4,7 @@ import { CarCard, ClassBadge, RatingBar, classColor, credits, modelTitle, useCla
 import { MISSING, num, value, withUnit } from "./format";
 import { Breadcrumbs, PageHeader, Segmented } from "./Layout";
 import { go, href } from "./router";
+import { AllBuilds } from "./AllBuilds";
 import { CarUpgrades } from "./Upgrades";
 
 // Car page in the reference site's order: hero (class, PI, drive, price), simulation results, performance ratings,
@@ -195,6 +196,7 @@ export function CarDetail({ id, query }: { id: number; query: URLSearchParams })
         <div className="tabbar">
           {[
             ["upgrades", "Upgrades"],
+            ["builds", "Builds"],
             ["engines", `Engine swaps (${detail.engine_swaps.length})`],
             ["data", "All data & provenance"],
           ].map(([k, label]) => (
@@ -203,7 +205,9 @@ export function CarDetail({ id, query }: { id: number; query: URLSearchParams })
             </button>
           ))}
         </div>
-        {tab === "engines" ? (
+        {tab === "builds" ? (
+          <AllBuilds query={query} path={`vehicles/${id}`} carId={id} embedded />
+        ) : tab === "engines" ? (
           <EngineSwaps detail={detail} />
         ) : tab === "data" ? (
           <AllFields car={car} fields={fields} />

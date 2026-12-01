@@ -1,4 +1,4 @@
-"""Command line: `fh6 data fetch|validate|import|status`, `fh6 telemetry record|inspect`, `fh6 optimize bench` and
+"""Command line: `fh6 data fetch|validate|import|status`, `fh6 telemetry record|inspect`, `fh6 optimize bench`, `fh6 builds generate` and
 `fh6 serve`."""
 
 from __future__ import annotations
@@ -173,6 +173,37 @@ def _cmd_optimize_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_builds_generate(args: argparse.Namespace) -> int:
+    from fh6.builddb.generate import Params, default_jobs, generate
+    from fh6.db import connect
+
+    paths = get_paths()
+    if not paths.database.exists():
+        print("No database yet. Run `fh6 data import` first.", file=sys.stderr)
+        return 1
+    p = Params(
+        objective=args.objective,
+        top_k=args.top,
+        vary=[k for k in args.vary.split(",") if k],
+        node_limit=args.node_limit,
+        classes=[c for c in args.classes.split(",") if c] or None,
+        car_ids=[int(c) for c in args.cars.split(",") if c] or None,
+        jobs=args.jobs or default_jobs(),
+    )
+
+    def progress(done: int, total: int, secs: float) -> None:
+        eta = secs / done * (total - done) if done else 0
+        print(f"\r{done}/{total} cars  {secs:,.0f} s elapsed  ~{eta:,.0f} s left   ", end="", flush=True)
+
+    with connect(paths.database) as conn:
+        s = generate(conn, paths.database, p, progress)
+    print(
+        f"\nBuild database run #{s['run_id']}: {s['rows']} builds for {s['cars']} cars in {s['seconds']} s "
+        f"({s['incomplete']} cars hit the node limit, {s['not_run']} not run)."
+    )
+    return 0
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -239,6 +270,28 @@ def build_parser() -> argparse.ArgumentParser:
     ob.add_argument("--node-limit", type=int, default=2_000_000)
     ob.add_argument("--cars", type=int, default=None, help="only the first N cars (for a quick check)")
     ob.set_defaults(func=_cmd_optimize_bench)
+
+    builds = sub.add_parser("builds", help="build database for the All builds page")
+    bsub = builds.add_subparsers(dest="builds_cmd", required=True)
+    bg = bsub.add_parser(
+        "generate", help="run the build recommender for every car and class cap and store the builds"
+    )
+    bg.add_argument(
+        "--objective",
+        default="max_power_to_weight",
+        choices=["max_power", "max_power_to_weight", "min_weight"],
+    )
+    bg.add_argument("--top", type=int, default=3, help="builds kept per car, class cap and torque-gain rule")
+    bg.add_argument(
+        "--vary", default="aspiration,drivetrain", help="conversion kinds the recommender may change"
+    )
+    bg.add_argument(
+        "--node-limit", type=int, default=300_000, help="per search; a car that hits it is marked incomplete"
+    )
+    bg.add_argument("--classes", default="", help="only these class caps, e.g. B,A,S1 (default: every class)")
+    bg.add_argument("--cars", default="", help="only these car ids, comma separated")
+    bg.add_argument("--jobs", type=int, default=0, help="worker processes (default: CPU count - 1)")
+    bg.set_defaults(func=_cmd_builds_generate)
 
     sv = sub.add_parser("serve", help="run the local API on 127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)

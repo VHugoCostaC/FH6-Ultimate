@@ -583,3 +583,98 @@ export const optimizeApi = {
   slots: (carId: number) => getJson<OptimizeSlots>(`/api/optimize/${carId}/slots`),
   run: (body: OptimizeIn) => send<OptimizeOut>("POST", "/api/optimize", body),
 };
+
+/** One row of the build database. Missing = not modelled or not known; never filled with a guess. */
+export interface BuildDbRow {
+  id: number;
+  source: "recommender" | "saved";
+  build_id: number | null;
+  name: string | null;
+  car_id: number;
+  objective: string | null;
+  rule: string | null;
+  target_class: string | null;
+  rank: number | null;
+  search_status: string | null;
+  fingerprint: string;
+  spec: Spec;
+  changes: { what: string; name: string }[];
+  upgrade_count: number;
+  pi: number | null;
+  pi_low: number | null;
+  pi_high: number | null;
+  pi_status: string;
+  class_code: string | null;
+  cost_cr: number | null;
+  cost_status: string | null;
+  mass_kg: number | null;
+  mass_status: string | null;
+  power_kw: number | null;
+  power_kw_low: number | null;
+  power_kw_high: number | null;
+  power_status: string | null;
+  torque_nm: number | null;
+  torque_nm_low: number | null;
+  torque_nm_high: number | null;
+  torque_status: string | null;
+  drive: string | null;
+  engine: string | null;
+  aspiration: string | null;
+  tire_compound: string | null;
+  displacement_l: number | null;
+  car_name: string;
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  type: string | null;
+  country: string | null;
+  dlc: string | null;
+  rarity: string | null;
+  stock_pi: number | null;
+  stock_class: string | null;
+  unobtainable: number | null;
+}
+
+export interface BuildDbRun {
+  id: number;
+  started_at: string;
+  finished_at: string | null;
+  optimizer_version: string;
+  params: Record<string, unknown>;
+  cars: number;
+  rows: number;
+  incomplete: number;
+  not_run: number;
+}
+
+export interface BuildDbPage {
+  total: number;
+  total_all: number;
+  items: BuildDbRow[];
+  run: BuildDbRun | null;
+}
+
+export interface BuildDbFacets {
+  total: number;
+  cars: number;
+  classes: CarClass[];
+  class_counts: FacetValue[];
+  drives: FacetValue[];
+  types: FacetValue[];
+  makes: FacetValue[];
+  countries: FacetValue[];
+  tires: FacetValue[];
+  pi_statuses: FacetValue[];
+  sources: FacetValue[];
+  run: BuildDbRun | null;
+}
+
+export const buildDbApi = {
+  list: (q: URLSearchParams) => getJson<BuildDbPage>(`/api/build-db?${q.toString()}`),
+  facets: () => getJson<BuildDbFacets>("/api/build-db/facets"),
+  generateCar: async (carId: number) => {
+    const r = await fetch(`/api/build-db/generate/${carId}`, { method: "POST" });
+    if (!r.ok) throw new Error(`generate: HTTP ${r.status}`);
+    return (await r.json()) as { run_id: number; rows: number; incomplete: number; not_run: number; seconds: number };
+  },
+};

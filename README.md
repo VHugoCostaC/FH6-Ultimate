@@ -20,6 +20,7 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`) 
 uv run fh6 data fetch        # download the source JSON, record provenance, validate, import the cars
 uv run fh6 data import       # (re)validate and import the latest downloaded file
 uv run fh6 data status       # list fetch/validation/import runs
+uv run fh6 builds generate   # fill the build database (All builds page)
 uv run fh6 serve             # http://127.0.0.1:8765  (home, cars, top cars, upgrades, build recommender/calculator, comparison, data sources)
 uv run fh6 telemetry record  # optional: record Data Out packets (port 5607) and check the packet format
 uv run pytest -m realdata    # optional: checks against the downloaded real file

@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { MISSING, num, value } from "./format";
 import { ClassBadge } from "./Cards";
+import { AllBuilds, UpgradeTabs } from "./AllBuilds";
 import { PageHeader, SearchIcon } from "./Layout";
 import { go, href } from "./router";
 
@@ -198,6 +199,7 @@ function OptionTable({ options }: { options: UpgradeOption[] }) {
 // --------------------------------------------------------------------------------------------- upgrades page
 
 export function UpgradesPage({ tab, query }: { tab: string | undefined; query: URLSearchParams }) {
+  if (tab !== "parts" && tab !== "engines") return <AllBuilds query={query} path="upgrades" />;
   const engines = tab === "engines";
   return (
     <>
@@ -209,16 +211,9 @@ export function UpgradesPage({ tab, query }: { tab: string | undefined; query: U
             ? "Every engine offered as a swap, its output range, and the cars that can take it."
             : "Find a part, a body kit or a conversion and see which cars can fit it, where in the tree it sits and what it costs."
         }
-        crumbs={[{ label: "Upgrades" }, { label: engines ? "Engine swaps" : "Upgrade search" }]}
+        crumbs={[{ label: "Upgrades", href: href("upgrades") }, { label: engines ? "Engine swaps" : "Part search" }]}
       />
-      <div className="tabbar pagetabs">
-        <a className={!engines ? "on" : ""} href={href("upgrades")}>
-          Parts & conversions
-        </a>
-        <a className={engines ? "on" : ""} href={href("upgrades/engines")}>
-          Engine swaps
-        </a>
-      </div>
+      <UpgradeTabs active={engines ? "engines" : "parts"} />
       {engines ? <EngineSwaps query={query} /> : <PartSearch query={query} />}
     </>
   );
@@ -288,13 +283,13 @@ function PartSearch({ query }: { query: URLSearchParams }) {
               key={q ?? ""}
               defaultValue={q ?? ""}
               placeholder="Search parts: e.g. Race Intake, Twin Turbo, a brand…"
-              onKeyDown={(e) => e.key === "Enter" && setQuery("upgrades", query, { q: e.currentTarget.value.trim(), name: null })}
-              onBlur={(e) => e.currentTarget.value.trim() !== (q ?? "") && setQuery("upgrades", query, { q: e.currentTarget.value.trim(), name: null })}
+              onKeyDown={(e) => e.key === "Enter" && setQuery("upgrades/parts", query, { q: e.currentTarget.value.trim(), name: null })}
+              onBlur={(e) => e.currentTarget.value.trim() !== (q ?? "") && setQuery("upgrades/parts", query, { q: e.currentTarget.value.trim(), name: null })}
             />
           </label>
           <label className="field">
             <span>Slot</span>
-            <select value={slot ?? ""} onChange={(e) => setQuery("upgrades", query, { slot: e.target.value, name: null })}>
+            <select value={slot ?? ""} onChange={(e) => setQuery("upgrades/parts", query, { slot: e.target.value, name: null })}>
               <option value="">{area ? `All ${area} slots` : "All slots"}</option>
               {areaSlots.map((s) => (
                 <option key={s.slot_type} value={s.slot_type}>
@@ -306,14 +301,14 @@ function PartSearch({ query }: { query: URLSearchParams }) {
           </label>
         </div>
         <div className="catchips" role="group" aria-label="Categories">
-          <button className={`catchip ${!area ? "on" : ""}`} onClick={() => setQuery("upgrades", query, { area: null, slot: null, name: null })}>
+          <button className={`catchip ${!area ? "on" : ""}`} onClick={() => setQuery("upgrades/parts", query, { area: null, slot: null, name: null })}>
             All categories
           </button>
           {chips.map((c) => (
             <button
               key={c.area}
               className={`catchip ${area === c.area ? "on" : ""}`}
-              onClick={() => setQuery("upgrades", query, { area: area === c.area ? null : c.area, slot: null, name: null })}
+              onClick={() => setQuery("upgrades/parts", query, { area: area === c.area ? null : c.area, slot: null, name: null })}
               title={`${c.slots} slots`}
             >
               {c.area} <small>{num(c.names)}</small>
@@ -344,7 +339,7 @@ function PartSearch({ query }: { query: URLSearchParams }) {
                       <tr
                         key={n.slot_type + n.name}
                         className={`clickable ${n.slot_type === slot && n.name === name ? "active" : ""}`}
-                        onClick={() => setQuery("upgrades", query, { slot: n.slot_type, name: n.name })}
+                        onClick={() => setQuery("upgrades/parts", query, { slot: n.slot_type, name: n.name })}
                       >
                         <td>{n.name}</td>
                         <td className="muted">{n.slot_type}</td>

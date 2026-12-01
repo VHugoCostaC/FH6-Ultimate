@@ -44,7 +44,8 @@ export const NAV: NavGroup[] = [
     key: "upgrades",
     label: "Upgrades",
     links: [
-      { label: "Upgrade search", path: "upgrades", note: "Which cars can fit a part" },
+      { label: "Build & upgrade database", path: "upgrades", note: "All builds, filter and compare" },
+      { label: "Part search", path: "upgrades/parts", note: "Which cars can fit a part" },
       { label: "Engine swaps", path: "upgrades/engines" },
     ],
   },

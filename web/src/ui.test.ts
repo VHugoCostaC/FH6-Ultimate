@@ -158,3 +158,34 @@ describe("optimizer labels", () => {
     expect(parseSpec(JSON.stringify(spec), 8)).toEqual({ car_id: 8, conversions: {}, parts: {} });
   });
 });
+
+import { buildQuery, piLabel, pwText, rangeText } from "./AllBuilds";
+
+describe("all builds", () => {
+  it("prints a power range when the torque-gain rule is unverified, never a midpoint", () => {
+    expect(rangeText(null, 100, 102, 1, "kW")).toBe("100–102 kW");
+    expect(rangeText(null, 100.2, 100.4, 1, "kW")).toBe("100 kW");
+    expect(rangeText(200, null, null, 1, "kW")).toBe("200 kW");
+    expect(rangeText(null, null, null, 1, "kW")).toBe(MISSING);
+  });
+  it("computes power-to-weight only from known values", () => {
+    expect(pwText({ power_kw: 300, power_kw_low: null, mass_kg: 1500 }, "metric")).toBe("200 kW/t");
+    expect(pwText({ power_kw: null, power_kw_low: null, mass_kg: 1500 }, "metric")).toBe(MISSING);
+    expect(pwText({ power_kw: null, power_kw_low: 300, mass_kg: 0 }, "imperial")).toBe(MISSING);
+  });
+  it("labels PI by how it is known", () => {
+    expect(piLabel({ pi: 640, pi_low: 610, pi_high: 670, pi_status: "ESTIMATED" })).toBe("≈ 640 estimated (610–670)");
+    expect(piLabel({ pi: 700, pi_low: null, pi_high: null, pi_status: "MEASURED" })).toBe("700 measured in game");
+    expect(piLabel({ pi: null, pi_low: null, pi_high: null, pi_status: "UNKNOWN" })).toBe("PI unknown");
+  });
+  it("builds the API query with a default sort, the car filter and a capped limit", () => {
+    const q = buildQuery(new URLSearchParams("cls=A&units=imperial&view=cards&cols=basic&fav=1"), 900, 7);
+    expect(q.getAll("cls")).toEqual(["A"]);
+    expect(q.get("units")).toBeNull();
+    expect(q.get("fav")).toBeNull();
+    expect(q.get("sort")).toBe("pi");
+    expect(q.get("order")).toBe("desc");
+    expect(q.get("car_id")).toBe("7");
+    expect(q.get("limit")).toBe("500");
+  });
+});

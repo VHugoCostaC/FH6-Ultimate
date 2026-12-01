@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from fh6 import __version__
+from fh6.api.builddb import router as builddb_router
 from fh6.api.builds import router as builds_router
 from fh6.api.cars import router as cars_router
 from fh6.api.optimize import router as optimize_router
@@ -25,6 +26,7 @@ app.include_router(upgrades_router)
 app.include_router(builds_router)
 app.include_router(telemetry_router)
 app.include_router(optimize_router)
+app.include_router(builddb_router)
 
 
 @app.get("/api/meta")

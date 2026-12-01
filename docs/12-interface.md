@@ -23,7 +23,8 @@ Date: 2026-12-01. Reason: Hugo found the first UI (five flat tabs, large tables)
 | Car page: hero (rarity, year, model, make, type, PI/class/drive/price), Simulation Results, Performance bars, Technical Specs, More from make | `CarDetail.tsx`: same order, then our extras: torque/power curve, tabs Upgrades / Engine swaps / All data & provenance |
 | Browse by manufacturer / type | `Browse.tsx` `GroupIndex` |
 | Top cars by class / drivetrain / overall, most expensive, worst | `Browse.tsx` `TopLists` (ranked by stored PI or price only; "lowest rated" = lowest stock PI) |
-| Upgrade search: free text, category chips with counts | `Upgrades.tsx`: search, category chips (areas, counted by distinct part names), slot filter, part → cars |
+| All builds (`vehicle-upgrades/all-upgrades`) | `AllBuilds.tsx` at `#/upgrades`: build database table, see [13-build-database.md](13-build-database.md) |
+| Upgrade search: free text, category chips with counts | `Upgrades.tsx` at `#/upgrades/parts`: search, category chips (areas, counted by distinct part names), slot filter, part → cars |
 | Car comparison tool | `Browse.tsx` `Compare`: up to 4 cars, best value per row (missing values never win, ties have no winner) |
 | Build database (cards/table) and build recommender (premium) | `Optimizer.tsx` "Build recommender": stepper, class chips, results as build cards or table |
 
