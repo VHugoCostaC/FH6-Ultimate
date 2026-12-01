@@ -15,6 +15,7 @@ from fh6.engine import effects
 from fh6.engine.fingerprint import fingerprint
 from fh6.engine.model import CONVERSION_KINDS, BuildSpec, CarTree, Option
 from fh6.engine.pi import build_pi
+from fh6.engine.pi_estimate import model_for
 from fh6.engine.repo import load_tree
 from fh6.engine.resolve import Resolved, resolve
 
@@ -109,6 +110,7 @@ def calculate(conn: sqlite3.Connection, spec: BuildSpec) -> dict[str, Any]:
     measured = _latest_observations(conn, sha) if r.valid else {}
     car = tree.car
     out = effects.output(tree, r)
+    mass_fig = effects.mass(tree, r)
     return {
         "car": {
             "id": car.car_id,
@@ -155,11 +157,13 @@ def calculate(conn: sqlite3.Connection, spec: BuildSpec) -> dict[str, Any]:
         ],
         "figures": {
             "cost": asdict(effects.cost(r)),
-            "mass": asdict(effects.mass(tree, r)),
+            "mass": asdict(mass_fig),
             "torque_nm": asdict(out["torque_nm"]),
             "power_kw": asdict(out["power_kw"]),
         },
-        "pi": asdict(build_pi(tree, r, measured.get("pi"), _classes(conn))) if r.valid else None,
+        "pi": asdict(build_pi(tree, r, measured.get("pi"), _classes(conn), model_for(conn), mass_fig.value))
+        if r.valid
+        else None,
         "fingerprint": sha,
         "measured": measured,
         "saved_builds": [

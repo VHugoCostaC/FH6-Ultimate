@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from fh6.api.builds import SpecIn, _classes, _spec_from_saved, _tree, calculate
 from fh6.api.cars import open_db
 from fh6.engine.model import CONVERSION_KINDS, BuildSpec
+from fh6.engine.pi_estimate import model_for
 from fh6.optimize.run import OBJECTIVES, Request, RequestError, default_free, optimize, slot_catalog
 
 router = APIRouter(tags=["optimize"])
@@ -58,7 +59,13 @@ def _measured_builds(conn: sqlite3.Connection, car_id: int, limit: int | None) -
                 "build_id": build_id,
                 "name": b["name"],
                 "spec": {"car_id": spec.car_id, "conversions": spec.conversions, "parts": spec.parts},
-                "pi": {**pi, "within_limit": None if limit is None else pi["pi"] <= limit},
+                "pi": {
+                    **pi,
+                    "within_limit": None if limit is None else pi["pi"] <= limit,
+                    "limit_status": None
+                    if limit is None
+                    else ("confirmed_in" if pi["pi"] <= limit else "confirmed_over"),
+                },
                 "figures": calc["figures"],
             }
         )
@@ -102,7 +109,7 @@ def run_optimize(body: OptimizeIn) -> dict[str, Any]:
             node_limit=body.node_limit,
         )
         try:
-            result = optimize(tree, req, _measured_pi(conn, car_id), _classes(conn))
+            result = optimize(tree, req, _measured_pi(conn, car_id), _classes(conn), model_for(conn))
         except RequestError as e:
             raise HTTPException(400, str(e)) from e
         result["measured_builds"] = _measured_builds(conn, car_id, body.pi_limit)

@@ -36,11 +36,30 @@ const KIND_LABEL: Record<string, string> = {
   body: "Body kit",
 };
 
+const LIMIT_TEXT: Record<string, string> = {
+  confirmed_in: "within the limit",
+  confirmed_over: "over the limit",
+  estimated_in: "estimated within the limit",
+  near_limit: "near the limit: uncertain",
+  estimated_over: "estimated over the limit",
+  unknown: "PI unknown",
+};
+
 export function piText(pi: OptimizePI): string {
-  if (pi.status === "UNKNOWN") return "PI not confirmed";
-  const where = pi.status === "MEASURED" ? "measured" : "stock";
-  const lim = pi.within_limit === null ? "" : pi.within_limit ? ", within the limit" : ", over the limit";
+  if (pi.status === "UNKNOWN") return "PI unknown (cannot be estimated)";
+  const where =
+    pi.status === "MEASURED"
+      ? "measured"
+      : pi.status === "STOCK"
+        ? "stock"
+        : `estimated, typical error ±${Math.round(pi.typical_error ?? 0)}`;
+  const lim = pi.limit_status ? `, ${LIMIT_TEXT[pi.limit_status] ?? pi.limit_status}` : "";
   return `${where}${lim}`;
+}
+
+/** True when the PI shown is not exact: estimated or unknown. */
+export function piUncertain(pi: OptimizePI): boolean {
+  return pi.status === "ESTIMATED" || pi.status === "UNKNOWN";
 }
 
 export function calcLink(spec: Spec): string {
@@ -104,9 +123,10 @@ function Scope() {
   return (
     <p className="muted">
       The optimizer searches the parts that change what the engine models: power (from “Torque gain”), weight and cost.
-      Grip, aero, handling and the ratings are not modelled, so it never chooses parts for them. PI is never estimated: a
-      PI limit is applied only where the PI is known (measured in game, or stock); every other result is marked “PI not
-      confirmed” until you measure it.
+      Grip, aero, handling and the ratings are not modelled, so it never chooses parts for them. The PI of a modified
+      build is <strong>estimated</strong> (from the stock PI and the change in power and weight), never measured: the
+      class filter uses the estimate, and results close to the class limit are marked uncertain. A PI read in game
+      always replaces the estimate.
     </p>
   );
 }
@@ -282,7 +302,9 @@ function OptimizerForm({ carId, start, initialClass }: { carId: number; start: S
 function Results({ out }: { out: OptimizeOut }) {
   const s = out.scope;
   const limit = out.limits.pi_limit;
-  const confirmed = out.runs[0]?.results.filter((r) => r.pi.within_limit === true).length ?? 0;
+  const first = out.runs[0]?.results ?? [];
+  const confirmed = first.filter((r) => r.pi.within_limit === true).length;
+  const near = first.filter((r) => r.pi.limit_status === "near_limit").length;
   // When both torque-gain rules rank the same builds in the same order, show the list once.
   const sameLists =
     out.runs.length === 2 &&
@@ -292,9 +314,12 @@ function Results({ out }: { out: OptimizeOut }) {
     <>
       {limit !== null && (
         <section className="panel notice">
-          <strong>PI limit {limit}.</strong> {confirmed > 0 ? `${confirmed} result(s) are confirmed within it (measured or stock PI). ` : "No result has a confirmed PI yet. "}
-          A result marked “PI not confirmed” may be over the limit in game: its PI is not known until it is read in game.
-          Builds whose PI is known to be over the limit are already left out.
+          <strong>PI limit {limit}.</strong> The list keeps builds whose PI is estimated at or under the limit.{" "}
+          {out.pi_model
+            ? `The estimate's typical error is ±${Math.round(out.pi_model.typical_error)} PI (measured across ${out.pi_model.cars} stock cars; its error on modified builds has not been measured), so `
+            : "No PI estimate is available, so "}
+          {near > 0 ? `${near} of these builds, marked “near the limit”, may be over it in game. ` : "builds near the limit may be over it in game. "}
+          {confirmed > 0 && `${confirmed} result(s) are confirmed (measured in game or stock).`}
         </section>
       )}
       {out.measured_builds.length > 0 && (
@@ -400,8 +425,16 @@ function ResultRow({ r }: { r: OptimizeResult }) {
     <tr>
       <td>{r.rank}</td>
       <td>
-        {r.pi.pi !== null ? <ClassBadge code={r.pi.class_code} pi={r.pi.pi} /> : null}{" "}
-        <span className={`small ${r.pi.status === "UNKNOWN" ? "warn" : ""}`}>{piText(r.pi)}</span>
+        {r.pi.pi !== null ? (
+          <span title={r.pi.note}>
+            {r.pi.status === "ESTIMATED" && "≈ "}
+            <ClassBadge code={r.pi.class_code} pi={r.pi.pi} />
+          </span>
+        ) : null}{" "}
+        <span className={`small ${piUncertain(r.pi) ? "warn" : ""}`}>{piText(r.pi)}</span>
+        {r.pi.ignored && r.pi.ignored.length > 0 && (
+          <div className="small muted">Not in the estimate: {r.pi.ignored.join("; ")}</div>
+        )}
       </td>
       <td className="num">{figureText(r.figures.power_kw)}</td>
       <td className="num">{figureText(r.figures.mass)}</td>

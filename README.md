@@ -56,4 +56,5 @@ docs/               research, architecture, roadmap, validation rules
 8. [Calculation engine and build calculator](docs/08-build-calculator.md)
 9. [Telemetry capture (exact PI)](docs/09-telemetry-capture.md)
 10. [Build optimizer](docs/10-optimizer.md)
-11. [Data validation rules and first results](docs/data-validation.md)
+11. [PI estimate (uncalibrated)](docs/11-pi-estimate.md)
+12. [Data validation rules and first results](docs/data-validation.md)

@@ -56,6 +56,34 @@ class Limits:
     budget_cr: float | None = None
     max_mass_kg: float | None = None
     min_factor: float | None = None  # min power / stock power, under the rule being searched
+    pi: PiCap | None = None  # prune on the ESTIMATED PI (only set when no build of the car has a measured PI)
+
+
+@dataclass(frozen=True)
+class PiCap:
+    """Estimated PI = stock_pi + b_power·ln(F) + b_mass·ln(mass / stock_mass), F the larger of the two rules' factors
+    (the conservative one). b_power > 0 and b_mass < 0, so it rises with gain and falls with mass."""
+
+    stock_pi: float
+    b_power: float
+    b_mass: float
+    stock_mass: float
+    limit: float
+
+    def estimate(self, factor: float, mass: float) -> float:
+        if factor <= 0 or mass <= 0:
+            return math.inf
+        return (
+            self.stock_pi + self.b_power * math.log(factor) + self.b_mass * math.log(mass / self.stock_mass)
+        )
+
+    def factor_cap(self, mass: float) -> float:
+        """Largest factor whose estimate stays within the limit at this mass."""
+        if mass <= 0:
+            return math.inf
+        return math.exp(
+            (self.limit - self.stock_pi - self.b_mass * math.log(mass / self.stock_mass)) / self.b_power
+        )
 
 
 @dataclass
@@ -103,8 +131,11 @@ class Shared:
         return [(f, t) for _, _, f, t in sorted(self.heap, key=lambda e: (e[0], e[1]), reverse=True)]
 
 
-def dominance(items: Sequence[Item]) -> tuple[list[Item], dict[int, int]]:
-    """Keep the efficient options of one slot. Returns (kept, equivalent: dropped key -> kept key with equal figures)."""
+def dominance(items: Sequence[Item], pi_limited: bool = False) -> tuple[list[Item], dict[int, int]]:
+    """Keep the efficient options of one slot. Returns (kept, equivalent: dropped key -> kept key with equal figures).
+
+    With a limit on the estimated PI, less gain or more mass can be what keeps a build under the limit, so an option
+    is then dropped only for another with the same gain and mass and no higher cost."""
     kept: list[Item] = []
     equivalent: dict[int, int] = {}
     for i, a in enumerate(items):
@@ -112,7 +143,11 @@ def dominance(items: Sequence[Item]) -> tuple[list[Item], dict[int, int]]:
         for j, b in enumerate(items):
             if i == j:
                 continue
-            ge = b.gain >= a.gain and b.mass <= a.mass and b.cost <= a.cost
+            ge = (
+                b.gain == a.gain and b.mass == a.mass and b.cost <= a.cost
+                if pi_limited
+                else b.gain >= a.gain and b.mass <= a.mass and b.cost <= a.cost
+            )
             if not ge:
                 continue
             same = b.gain == a.gain and b.mass == a.mass and b.cost == a.cost
@@ -134,7 +169,7 @@ def search(
     limits: Limits,
     shared: Shared,
     tag: object,
-    accept: Callable[[tuple[int, ...]], bool] | None = None,
+    accept: Callable[[tuple[int, ...], Totals], bool] | None = None,
 ) -> None:
     """Search one conversion set. `slots` are the efficient options of each free slot; `base` holds the fixed parts.
 
@@ -156,8 +191,14 @@ def search(
     rem_prod = [1.0] * (n + 1)
     rem_mass = [0.0] * (n + 1)
     rem_cost = [0.0] * (n + 1)
+    rem_sum_min = [0.0] * (n + 1)  # least remaining gain and most remaining mass: for the PI cap
+    rem_prod_min = [1.0] * (n + 1)
+    rem_mass_max = [0.0] * (n + 1)
     for p in range(n - 1, -1, -1):
         s = ordered[p]
+        rem_sum_min[p] = rem_sum_min[p + 1] + min(x.gain for x in s)
+        rem_prod_min[p] = rem_prod_min[p + 1] * min(1 + x.gain / 100 for x in s)
+        rem_mass_max[p] = rem_mass_max[p + 1] + max(x.mass for x in s)
         rem_sum[p] = rem_sum[p + 1] + max(x.gain for x in s)
         rem_prod[p] = rem_prod[p + 1] * max(1 + x.gain / 100 for x in s)
         rem_mass[p] = rem_mass[p + 1] + min(x.mass for x in s)
@@ -191,6 +232,16 @@ def search(
                 max(opt.mass, t.mass + table.mass[p][b]),
                 opt.cost,
             )
+        cap = limits.pi
+        if cap is not None:
+            # Every completion has at least the least remaining gain and at most the most remaining mass, so its
+            # estimate is at least this; and its factor (either rule) cannot exceed the cap at the heaviest mass.
+            low_f = max(1 + (t.gain_sum + rem_sum_min[p]) / 100, t.gain_prod * rem_prod_min[p])
+            if cap.estimate(low_f, t.mass + rem_mass_max[p]) > cap.limit + 1e-9:
+                st.pruned_limits += 1
+                return
+            f_cap = cap.factor_cap(t.mass + rem_mass_max[p])
+            opt = Totals(min(opt.gain_sum, (f_cap - 1) * 100), min(opt.gain_prod, f_cap), opt.mass, opt.cost)
         if (
             (limits.budget_cr is not None and opt.cost > limits.budget_cr + 1e-9)
             or (limits.max_mass_kg is not None and opt.mass > limits.max_mass_kg + 1e-9)
@@ -206,7 +257,7 @@ def search(
             if shared.full() and sc <= shared.worst():  # type: ignore[operator]
                 return
             choice = tuple(picked[position[i]] for i in range(n))
-            if accept is not None and not accept(choice):
+            if accept is not None and not accept(choice, t):
                 st.rejected += 1
                 return
             shared.offer(Found(sc, choice, t), tag)
@@ -286,6 +337,11 @@ def brute_force(
         if limits.max_mass_kg is not None and t.mass > limits.max_mass_kg + 1e-9:
             continue
         if limits.min_factor is not None and t.factor(rule) < limits.min_factor - 1e-12:
+            continue
+        if (
+            limits.pi is not None
+            and limits.pi.estimate(max(t.factor(ADDITIVE), t.gain_prod), t.mass) > limits.pi.limit + 1e-9
+        ):
             continue
         sc = score(t, rule)
         if sc is not None:

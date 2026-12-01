@@ -29,7 +29,7 @@ const KIND_LABEL: Record<string, string> = {
 
 const STATUS_TEXT: Record<string, string> = {
   EXACT: "exact",
-  ESTIMATED: "estimate",
+  ESTIMATED: "estimate, not measured",
   UNVERIFIED: "unverified rule",
   NOT_COMPUTED: "not computed",
   MEASURED: "measured in game",
@@ -293,12 +293,21 @@ function Summary({ result }: { result: CalcResult }) {
       <h2>Result</h2>
       <div className="pi-box">
         {pi && pi.pi !== null ? (
-          <ClassBadge code={pi.class_code} pi={pi.pi} />
+          <span>
+            {pi.status === "ESTIMATED" && "≈ "}
+            <ClassBadge code={pi.class_code} pi={pi.pi} />
+          </span>
         ) : (
           <span className="pi-unknown">PI ?</span>
         )}
         <div>
           {pi ? <StatusBadge status={pi.status} /> : <span className="fig-status s-NOT_COMPUTED">build not valid</span>}
+          {pi?.status === "ESTIMATED" && pi.low != null && pi.high != null && (
+            <p className="small">
+              Range {pi.low}–{pi.high} (both torque rules and the fit's uncertainty); typical model error ±
+              {Math.round(pi.typical_error ?? 0)} PI.
+            </p>
+          )}
           <p className="small">{pi ? pi.note : "Fix the problems below to see the result."}</p>
         </div>
       </div>

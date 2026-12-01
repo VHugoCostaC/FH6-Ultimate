@@ -6,8 +6,9 @@ What it can and cannot claim (doc 10):
   the user set them unless the user frees them, and then they are chosen on weight and cost alone.
 - How several 'Torque gain' values combine is not verified (doc 08 §1), so a power objective is searched once per rule
   and both answers are returned.
-- PI is never estimated. A result's PI is MEASURED (this exact build was read in game), STOCK, or UNKNOWN. A PI limit
-  is enforced only where the PI is known; every other result is labelled 'PI not confirmed'.
+- A result's PI is MEASURED (this exact build was read in game), STOCK, ESTIMATED (engine/pi_estimate.py, always
+  labelled, with the model's measured cross-car error) or UNKNOWN (engine swaps). A PI limit uses the measured or stock
+  PI when known, else the estimate; estimated results close to the limit are flagged 'near_limit'.
 """
 
 from __future__ import annotations
@@ -16,19 +17,22 @@ import itertools
 import math
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, cast
 
 from fh6.engine import effects
+from fh6.engine.effects import CONVERSION_AREA, SWAP_SLOTS
 from fh6.engine.fingerprint import fingerprint, fingerprint_names
 from fh6.engine.model import CONVERSION_KINDS, BuildSpec, CarTree, Conversion, Option, Slot
-from fh6.engine.pi import build_pi, is_stock_build
+from fh6.engine.pi import PIResult, build_pi, is_stock_build
+from fh6.engine.pi_estimate import Model
 from fh6.engine.resolve import resolve
 from fh6.optimize.search import (
     ADDITIVE,
     MULTIPLICATIVE,
     Item,
     Limits,
+    PiCap,
     Score,
     Shared,
     Totals,
@@ -86,7 +90,10 @@ def slot_catalog(tree: CarTree) -> list[dict[str, Any]]:
         d["has_mass"] |= any((o.mass_kg or 0) != 0 for o in s.options if not o.is_stock)
 
     for s in tree.base:
-        add(s, None)
+        if (
+            s.area != CONVERSION_AREA
+        ):  # conversions are searched as conversions (vary_conversions), not as parts
+            add(s, None)
     for kind in CONVERSION_KINDS:
         for c in tree.conversions.get(kind, ()):
             for s in c.sub_tree:
@@ -98,7 +105,9 @@ def default_free(objective: str, catalog: list[dict[str, Any]]) -> list[str]:
     if objective == "max_power":
         return [d["slot_type"] for d in catalog if d["has_gain"]]
     if objective == "max_power_to_weight":
-        return [d["slot_type"] for d in catalog if d["has_gain"] or d["has_mass"]]
+        # Weight Reduction only: other parts that change weight (brakes, wheels...) mostly change grip, which the PI
+        # estimate does not include. The user can still tick them.
+        return [d["slot_type"] for d in catalog if d["has_gain"] or d["slot_type"] == "Weight Reduction"]
     return [d["slot_type"] for d in catalog if d["has_mass"]]
 
 
@@ -126,9 +135,16 @@ class _Combo:
     equivalent: dict[str, dict[int, int]]  # slot type -> dropped option id -> kept option id
     base: Totals
 
+    @property
+    def swapped(self) -> bool:
+        """An engine or motor swap: the source has no output for it, so its PI cannot be estimated."""
+        return any(k in ("engine", "motor") and not c.is_stock for k, c in self.conversions.items()) or any(
+            t in SWAP_SLOTS and not o.is_stock for t, o in self.fixed.items()
+        )
+
 
 def _combos(
-    tree: CarTree, req: Request, free: set[str], power: bool
+    tree: CarTree, req: Request, free: set[str], power: bool, pi_limited: bool
 ) -> tuple[list[_Combo], list[dict[str, Any]]]:
     choices: list[list[Conversion | None]] = []
     kinds = [k for k in CONVERSION_KINDS if tree.conversions.get(k)]
@@ -169,9 +185,8 @@ def _combos(
         for s in r.slots:
             want_id = req.start.parts.get(s.slot_type)
             pick_o = next((o for o in s.options if o.id == want_id), None) or s.stock
-            if (
-                s.slot_type in free or pick_o is None
-            ):  # a slot with no stock option and no choice must be chosen
+            # A slot with no stock option and no choice must be chosen; conversion-area slots are never freed.
+            if (s.area != CONVERSION_AREA and s.slot_type in free) or pick_o is None:
                 free_slots.append(s)
                 continue
             fixed[s.slot_type] = pick_o
@@ -181,12 +196,16 @@ def _combos(
         items: list[list[Item]] = []
         equivalent: dict[str, dict[int, int]] = {}
         for s in free_slots:
-            kept, eq = dominance([_item(o) for o in s.options])
+            kept, eq = dominance([_item(o) for o in s.options], pi_limited)
             items.append(kept)
             equivalent[s.slot_type] = eq
-        combos.append(
-            _Combo(conv, free_slots, items, fixed, equivalent, Totals(gain_sum, gain_prod, mass, cost))
-        )
+        combo = _Combo(conv, free_slots, items, fixed, equivalent, Totals(gain_sum, gain_prod, mass, cost))
+        if power and combo.swapped:
+            skipped.append(
+                {"conversions": names, "reason": "engine or motor swap: the source has no output for it"}
+            )
+            continue
+        combos.append(combo)
     return combos, skipped
 
 
@@ -195,8 +214,10 @@ def optimize(
     req: Request,
     measured_pi: dict[str, int],
     classes: list[tuple[str, int]],
+    model: Model | None = None,
 ) -> dict[str, Any]:
-    """Run the search. `measured_pi` maps a parts fingerprint to the latest PI read in game for it."""
+    """Run the search. `measured_pi` maps a parts fingerprint to the latest PI read in game for it; `model` is the PI
+    estimator (engine/pi_estimate.py), used for a PI limit on builds that were not measured."""
     car = tree.car
     if req.objective not in OBJECTIVES:
         raise RequestError(f"Unknown objective '{req.objective}'")
@@ -218,9 +239,14 @@ def optimize(
         raise RequestError("top_k must be between 1 and 50")
 
     started = time.perf_counter()
-    combos, skipped = _combos(tree, req, set(free_list), power)
+    pi_limited = req.pi_limit is not None and model is not None
+    combos, skipped = _combos(tree, req, set(free_list), power, pi_limited)
     min_factor = req.min_power_kw / car.power_kw if req.min_power_kw is not None and car.power_kw else None
     limits = Limits(req.budget_cr, req.max_mass_kg, min_factor)
+    cap = _pi_cap(tree, req.pi_limit, model)
+    # Pruning on the estimate is exact only when no build of this car has a measured PI (a measured PI wins over the
+    # estimate, and could put a build back under the limit). Otherwise the estimate is applied to complete builds only.
+    prune_cap = cap if not measured_pi else None
     score = _scorer(req.objective, car.power_kw)
     rules = [ADDITIVE, MULTIPLICATIVE] if power else [ADDITIVE]
 
@@ -230,13 +256,14 @@ def optimize(
         t0 = time.perf_counter()
         for combo in combos:
             search(
-                combo.free_items, combo.base, rule, score, limits, shared, combo,
-                accept=_pi_filter(tree, combo, req.pi_limit, measured_pi),
+                combo.free_items, combo.base, rule, score,
+                replace(limits, pi=None if combo.swapped else prune_cap), shared, combo,
+                accept=_pi_filter(tree, combo, req.pi_limit, measured_pi, None if combo.swapped else cap),
             )  # fmt: skip
             if not shared.stats.complete:
                 break
         results = [
-            _result(tree, cast(_Combo, c), f.choice, measured_pi, classes, req.pi_limit)
+            _result(tree, cast(_Combo, c), f.choice, measured_pi, classes, req.pi_limit, model)
             for f, c in shared.results()
         ]
         for i, r in enumerate(results, 1):
@@ -260,6 +287,14 @@ def optimize(
             "min_power_kw": req.min_power_kw,
             "pi_limit": req.pi_limit,
         },
+        "pi_model": None
+        if model is None
+        else {
+            "version": model.version,
+            "cars": model.n,
+            "typical_error": round(model.loo_mae, 1),
+            "p90_error": round(model.loo_p90, 1),
+        },  # fmt: skip
         "scope": {
             "free_slots": free_list,
             "slot_catalog": catalog,
@@ -301,21 +336,47 @@ def _names(
     return conv_ids, parts, conv_names, part_names
 
 
+def _pi_cap(tree: CarTree, limit: int | None, model: Model | None) -> PiCap | None:
+    car = tree.car
+    if limit is None or model is None or car.pi is None or not car.mass_kg or not car.power_kw:
+        return None
+    return PiCap(car.pi, model.b_power, model.b_mass, car.mass_kg, limit)
+
+
 def _pi_filter(
-    tree: CarTree, combo: _Combo, limit: int | None, measured_pi: dict[str, int]
-) -> Callable[[tuple[int, ...]], bool] | None:
-    """Refuse a build whose PI is known and over the limit. A build with unknown PI is never refused."""
+    tree: CarTree, combo: _Combo, limit: int | None, measured_pi: dict[str, int], cap: PiCap | None
+) -> Callable[[tuple[int, ...], Totals], bool] | None:
+    """Refuse a build whose PI is over the limit: the measured or stock PI when known, else the estimate (with the
+    larger of the two torque rules, the conservative one). A build with no known or estimated PI is kept."""
     if limit is None:
         return None
 
-    def accept(choice: tuple[int, ...]) -> bool:
+    def accept(choice: tuple[int, ...], t: Totals) -> bool:
         _, parts, conv_names, part_names = _names(combo, choice)
         known = measured_pi.get(fingerprint_names(tree.car.car_id, conv_names, part_names))
         if known is None and not conv_names and not part_names:
             known = tree.car.pi
-        return known is None or known <= limit
+        if known is not None:
+            return known <= limit
+        if cap is not None:
+            return cap.estimate(max(t.factor(ADDITIVE), t.gain_prod), t.mass) <= limit + 1e-9
+        return True
 
     return accept
+
+
+def limit_status(pi: PIResult, limit: int | None) -> str | None:
+    """confirmed_in / confirmed_over (measured or stock), estimated_in, near_limit (estimated within the model's
+    typical error of the limit), estimated_over, unknown."""
+    if limit is None:
+        return None
+    if pi.pi is None:
+        return "unknown"
+    if pi.status in ("MEASURED", "STOCK"):
+        return "confirmed_in" if pi.pi <= limit else "confirmed_over"
+    if pi.pi > limit:
+        return "estimated_over"
+    return "estimated_in" if pi.pi <= limit - (pi.typical_error or 0) else "near_limit"
 
 
 def _result(
@@ -325,6 +386,7 @@ def _result(
     measured_pi: dict[str, int],
     classes: list[tuple[str, int]],
     limit: int | None,
+    model: Model | None,
 ) -> dict[str, Any]:
     conv_ids, parts, _, _ = _names(combo, choice)
     spec = BuildSpec(tree.car.car_id, conv_ids, parts)
@@ -333,7 +395,10 @@ def _result(
         raise RuntimeError(f"Optimizer produced an invalid build: {[p.message for p in r.problems]}")
     sha = fingerprint(tree.car.car_id, r)
     m = measured_pi.get(sha)
-    pi = build_pi(tree, r, {"value": m, "method": "in game"} if m is not None else None, classes)
+    mass = effects.mass(tree, r)
+    pi = build_pi(
+        tree, r, {"value": m, "method": "in game"} if m is not None else None, classes, model, mass.value
+    )
     out = effects.output(tree, r)
     eq: dict[str, list[str]] = {}
     for s in combo.free:
@@ -351,13 +416,16 @@ def _result(
         + [{"what": t, "name": o.name} for t, o in r.choices.items() if not o.is_stock],
         "figures": {
             "cost": asdict(effects.cost(r)),
-            "mass": asdict(effects.mass(tree, r)),
+            "mass": asdict(mass),
             "torque_nm": asdict(out["torque_nm"]),
             "power_kw": asdict(out["power_kw"]),
         },
         "pi": {
             **asdict(pi),
-            "within_limit": None if limit is None or pi.pi is None else pi.pi <= limit,
+            "within_limit": None
+            if limit is None or pi.pi is None or pi.status not in ("MEASURED", "STOCK")
+            else pi.pi <= limit,
+            "limit_status": limit_status(pi, limit),
         },
         "equivalent_options": eq,
         "problems": [asdict(p) for p in r.problems],

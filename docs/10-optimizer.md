@@ -11,18 +11,18 @@ The optimizer can only rank builds on figures the engine computes (doc 08 §1):
 | Peak power | UNVERIFIED rule (stock × 'Torque gain') | objective, or a minimum |
 | Weight | ESTIMATED (stock + mass changes) | objective, or a maximum |
 | Cost | EXACT (shop prices) | budget, and tie-break |
-| PI | **not computed** for a modified build (MEASURED or STOCK only) | limit, applied only where known |
+| PI | MEASURED / STOCK, else ESTIMATED (doc 11) | class or PI limit |
 
 Objectives: **Most power**, **Best power-to-weight**, **Least weight**. Ties are broken by lower cost, then lower weight.
 
 Not modelled: grip, aero, handling, braking, the six ratings, top speed, acceleration. So:
 
-- By default the optimizer chooses only the slots where some part changes torque (Most power), torque or weight
-  (power-to-weight), or weight (Least weight). Every other slot keeps the starting build's choice (stock by default).
+- By default the optimizer chooses only the slots where some part changes torque (Most power), torque or Weight
+  Reduction (power-to-weight), or weight (Least weight). Every other slot keeps the starting build's choice (stock by default).
   The user can tick more slots; a ticked slot is chosen on power, weight and cost alone (e.g. tyres by weight, not grip).
-- **PI is never estimated.** A result's PI is MEASURED (this exact build, by parts fingerprint, was read in game),
-  STOCK, or "PI not confirmed". A PI limit or class excludes only builds whose PI is *known* to be over it. A result
-  marked "PI not confirmed" may be over the limit in game. The screen says so above the results.
+- A result's PI is MEASURED (this exact build, by parts fingerprint, was read in game), STOCK, ESTIMATED (doc 11:
+  always labelled, with its typical error) or UNKNOWN (engine swaps). A class or PI limit uses the known PI, else the
+  estimate; estimated results within the typical error of the limit are marked "near the limit: uncertain".
 - How several torque gains combine is not verified, so a power objective is searched under both rules (added,
   multiplied) and both lists are returned; the screen shows one list when they are identical.
 - Engine and motor swaps are not searched for power objectives (the source has no output for the swapped engine); they
@@ -87,6 +87,5 @@ itself and re-runs when the class or objective changes. Each result opens in the
 
 ## 5. Open
 
-- A class list with only confirmed PI needs measured builds, or a PI estimator with a measured error (doc 03 §4.2),
-  or the save import (doc 05 §4). Decision pending with Hugo (2026-11-30).
+- The class filter now uses the PI estimate of doc 11 (always labelled; error on modified builds not measured).
 - Run the bench on the real data and record the timings here.

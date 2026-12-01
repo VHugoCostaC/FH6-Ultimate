@@ -19,6 +19,8 @@ from fh6.engine.resolve import Resolved
 from fh6.pipeline.validate.milleni import parse_percent
 
 EXACT, ESTIMATED, UNVERIFIED, NOT_COMPUTED = "EXACT", "ESTIMATED", "UNVERIFIED", "NOT_COMPUTED"
+SWAP_SLOTS = ("Engine Swap", "Motor and Battery Swap")
+CONVERSION_AREA = "Body Kits and Conversions"  # slots that repeat the conversions as parts
 
 
 @dataclass
@@ -90,7 +92,11 @@ def torque_gains(r: Resolved) -> list[tuple[str, str, float]]:
 def output(tree: CarTree, r: Resolved) -> dict[str, Figure]:
     """Peak torque and power after 'Torque gain' upgrades, under both candidate combination rules."""
     car = tree.car
-    swapped = [k for k in ("engine", "motor") if k in r.conversions and not r.conversions[k].is_stock]
+    swapped: list[str] = [
+        k for k in ("engine", "motor") if k in r.conversions and not r.conversions[k].is_stock
+    ]
+    # The source also lists the swaps as parts of the base tree (area 'Body Kits and Conversions').
+    swapped += [t for t in SWAP_SLOTS if t in r.choices and not r.choices[t].is_stock]
     if swapped:
         note = (
             f"Not computed: a {swapped[0]} swap is selected and the source has no torque curve for the new "

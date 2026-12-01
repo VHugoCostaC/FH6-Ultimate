@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fh6.engine.model import BuildSpec
+from fh6.engine.pi_estimate import model_for
 from fh6.engine.repo import load_tree
 from fh6.optimize.run import Request, RequestError, optimize
 
@@ -30,6 +31,7 @@ def bench(
 ) -> list[dict[str, Any]]:
     classes = [(r[0], r[1]) for r in conn.execute("SELECT code, max_pi FROM car_class")]
     ids = [r[0] for r in conn.execute("SELECT id FROM car ORDER BY id")][:limit_cars]
+    model = model_for(conn)
     rows: list[dict[str, Any]] = []
     for car_id in ids:
         tree = load_tree(conn, car_id)
@@ -42,7 +44,7 @@ def bench(
         t0 = time.perf_counter()
         row: dict[str, Any] = {"car_id": car_id, "name": tree.car.name, "class": tree.car.class_code}
         try:
-            out = optimize(tree, req, {}, classes)
+            out = optimize(tree, req, {}, classes, model)
         except RequestError as e:
             row.update(status="NOT_RUN", reason=str(e), seconds=round(time.perf_counter() - t0, 3))
             rows.append(row)

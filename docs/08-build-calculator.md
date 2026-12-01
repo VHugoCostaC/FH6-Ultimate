@@ -11,7 +11,7 @@ only show what it returns, with its status.
 | Weight | **ESTIMATED** | Stock weight + the `massKg` change of every non-stock part and conversion. The source reports this sum is within about 0.3 % of the game; not yet checked by us. The stock weight-reduction option's `Total mass (kg)` is shown as a cross-check. |
 | Peak torque, peak power | **UNVERIFIED** (range) | Stock peak × the parts' `Torque gain`. How several gains combine (added or multiplied) is **not verified**, so both are computed and shown as a range; the UI never collapses it to one number. Also assumed: a gain scales the whole curve. With no gain selected the stock figure is EXACT (game data per the source). |
 | Output after an engine or motor swap | **NOT_COMPUTED** | The source has no torque curve for the new engine. |
-| PI | **MEASURED** / **STOCK** / **UNKNOWN** | See §3. Never an estimate presented as exact. |
+| PI | **MEASURED** / **STOCK** / **ESTIMATED** / **UNKNOWN** | See §3 and doc 11. An estimate is always labelled, with its range and typical error. |
 | Ratings, top speed, 0-60, braking, front weight | not calculated | Need a physics model calibrated on measured builds (Phase 4b data). |
 
 ## 2. Slot resolution (which slots a build has)

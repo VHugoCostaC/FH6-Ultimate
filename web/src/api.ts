@@ -391,10 +391,21 @@ export interface CalcResult {
   conversions: { kind: string; chosen_id: number | null; entries: CalcOption[] }[];
   slots: { area: string; slot_type: string; origin: string | null; chosen_id: number | null; options: CalcOption[] }[];
   figures: { cost: Figure; mass: Figure; torque_nm: Figure; power_kw: Figure };
-  pi: { status: "MEASURED" | "STOCK" | "UNKNOWN"; pi: number | null; class_code: string | null; note: string } | null;
+  pi: PIInfo | null;
   fingerprint: string;
   measured: Record<string, Observation>;
   saved_builds: { id: number; name: string }[];
+}
+
+export interface PIInfo {
+  status: "MEASURED" | "STOCK" | "ESTIMATED" | "UNKNOWN";
+  pi: number | null;
+  class_code: string | null;
+  note: string;
+  low?: number | null;
+  high?: number | null;
+  typical_error?: number | null;
+  ignored?: string[];
 }
 
 export interface Spec {
@@ -524,12 +535,11 @@ export interface OptimizeIn {
   top_k: number;
 }
 
-export interface OptimizePI {
-  status: "MEASURED" | "STOCK" | "UNKNOWN";
-  pi: number | null;
-  class_code: string | null;
-  note: string;
+export type LimitStatus = "confirmed_in" | "confirmed_over" | "estimated_in" | "near_limit" | "estimated_over" | "unknown";
+
+export interface OptimizePI extends PIInfo {
   within_limit: boolean | null;
+  limit_status?: LimitStatus | null;
 }
 
 export interface OptimizeResult {
@@ -563,6 +573,7 @@ export interface OptimizeOut {
     unpriced_options: string[];
   };
   runs: OptimizeRun[];
+  pi_model: { version: string; cars: number; typical_error: number; p90_error: number } | null;
   rules_agree_on_best: boolean | null;
   seconds: number;
   measured_builds: { build_id: number; name: string; spec: Spec; pi: OptimizePI; figures: OptimizeResult["figures"] }[];

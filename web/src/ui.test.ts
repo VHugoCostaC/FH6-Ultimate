@@ -1,4 +1,5 @@
-import { calcLink, parseSpec, piText } from "./Optimizer";
+import type { LimitStatus } from "./api";
+import { calcLink, parseSpec, piText, piUncertain } from "./Optimizer";
 import { describe, expect, it } from "vitest";
 import { MISSING, exact, num, value, withUnit } from "./format";
 import { href, parseHash } from "./router";
@@ -85,17 +86,22 @@ describe("build calculator labels", () => {
 });
 
 describe("optimizer labels", () => {
-  const pi = (status: "MEASURED" | "STOCK" | "UNKNOWN", within: boolean | null) => ({
+  const pi = (status: "MEASURED" | "STOCK" | "ESTIMATED" | "UNKNOWN", limit: LimitStatus | null) => ({
     status,
     pi: status === "UNKNOWN" ? null : 700,
     class_code: status === "UNKNOWN" ? null : "A",
     note: "",
-    within_limit: within,
+    within_limit: status === "MEASURED" || status === "STOCK" ? limit === "confirmed_in" : null,
+    limit_status: limit,
+    typical_error: status === "ESTIMATED" ? 37.8 : null,
   });
-  it("never shows an unknown PI as confirmed", () => {
-    expect(piText(pi("UNKNOWN", null))).toBe("PI not confirmed");
-    expect(piText(pi("MEASURED", true))).toBe("measured, within the limit");
-    expect(piText(pi("STOCK", false))).toBe("stock, over the limit");
+  it("never shows an estimated or unknown PI as confirmed", () => {
+    expect(piText(pi("UNKNOWN", "unknown"))).toBe("PI unknown (cannot be estimated)");
+    expect(piText(pi("MEASURED", "confirmed_in"))).toBe("measured, within the limit");
+    expect(piText(pi("STOCK", "confirmed_over"))).toBe("stock, over the limit");
+    expect(piText(pi("ESTIMATED", "near_limit"))).toBe("estimated, typical error ±38, near the limit: uncertain");
+    expect(piUncertain(pi("ESTIMATED", "estimated_in"))).toBe(true);
+    expect(piUncertain(pi("MEASURED", null))).toBe(false);
   });
   it("round-trips a build through the calculator link", () => {
     const spec = { car_id: 7, conversions: { aspiration: 3 }, parts: { Intake: 9 } };
